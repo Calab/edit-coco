@@ -33,6 +33,10 @@ pub struct Coco {
     /// The 32-column screen with its colours swapped: light text on the
     /// dark.
     inverted: bool,
+    /// 40 and 80 columns: the text and background colours (indexes into
+    /// [`palette::RGB8`]), the same for the whole screen for now.
+    text: u8,
+    background: u8,
 }
 
 impl Coco {
@@ -44,6 +48,8 @@ impl Coco {
             fonts: [None, None],
             orange: false,
             inverted: false,
+            text: 0,
+            background: 2,
         }
     }
 
@@ -174,7 +180,13 @@ impl Machine for Coco {
 
     fn options(&self) -> Vec<String> {
         if !self.model.vdg {
-            return Vec::new();
+            return vec![
+                format!("Text: {}", palette::RGB8_FULL_NAMES[usize::from(self.text)]),
+                format!(
+                    "Background: {}",
+                    palette::RGB8_FULL_NAMES[usize::from(self.background)]
+                ),
+            ];
         }
         vec![
             format!("Screen: {}", if self.orange { "Orange" } else { "Green" }),
@@ -186,6 +198,14 @@ impl Machine for Coco {
     }
 
     fn cycle_option(&mut self, n: usize) {
+        if !self.model.vdg {
+            match n {
+                0 => self.text = (self.text + 1) % 8,
+                1 => self.background = (self.background + 1) % 8,
+                _ => {}
+            }
+            return;
+        }
         match n {
             0 => self.orange = !self.orange,
             1 => self.inverted = !self.inverted,
@@ -197,12 +217,15 @@ impl Machine for Coco {
         if self.model.vdg {
             vec![u8::from(self.orange), u8::from(self.inverted)]
         } else {
-            Vec::new()
+            vec![self.text, self.background]
         }
     }
 
     fn set_option_values(&mut self, values: &[u8]) {
-        if self.model.vdg {
+        if !self.model.vdg {
+            self.text = values.first().map_or(0, |&v| v % 8);
+            self.background = values.get(1).map_or(2, |&v| v % 8);
+        } else {
             self.orange = values.first().is_some_and(|&v| v != 0);
             self.inverted = values.get(1).is_some_and(|&v| v != 0);
         }
@@ -210,11 +233,12 @@ impl Machine for Coco {
 
     /// 32 columns: dark text on the green or orange paper (or the paper
     /// colour on the dark, inverted), with the dark border. 40 and 80
-    /// columns: white on black.
+    /// columns: the chosen text colour (black) on the chosen background
+    /// (green).
     fn screen_look(&self) -> Option<[palette::Rgb; 3]> {
         Some(if !self.model.vdg {
-            let (white, black) = (palette::RGB8[7], palette::RGB8[0]);
-            [white, black, black]
+            let bg = palette::RGB8[usize::from(self.background)];
+            [palette::RGB8[usize::from(self.text)], bg, bg]
         } else {
             let (paper, dark) = (palette::paper(self.orange), palette::dark(self.orange));
             if self.inverted {
@@ -255,8 +279,13 @@ mod tests {
         let m = Coco::new(&COCO_80);
         assert!(m.narrow_pixels());
         assert_eq!(m.glyph_height(), 8);
-        assert!(m.options().is_empty());
+        assert_eq!(m.options().len(), 2);
         assert_eq!(m.cell_colors(0xFF), None);
+        // Black on green until changed.
+        assert_eq!(
+            m.screen_look().unwrap()[..2],
+            [palette::RGB8[0], palette::RGB8[2]]
+        );
     }
 
     #[test]

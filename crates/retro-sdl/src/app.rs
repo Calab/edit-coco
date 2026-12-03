@@ -196,6 +196,8 @@ pub struct App {
     opened: Vec<String>,
     /// The View menu's character set item, for rebuilding the menus.
     alt_charset: Option<&'static str>,
+    /// The name `alt_charset` was made from.
+    alt_charset_name: Option<&'static str>,
     /// The file's modification time and size when last read or written,
     /// to notice another program changing it. For a file in a disk image,
     /// the image file's.
@@ -302,6 +304,7 @@ impl App {
         sys.machine.set_option_values(&config.options);
         sys.keyboard.set_charset(charset);
         // The View menu toggles the second character set, if any.
+        let alt_charset_name = sys.machine.charsets().get(1).copied();
         let alt_charset = sys
             .machine
             .charsets()
@@ -343,6 +346,7 @@ impl App {
             config_initial,
             opened: Vec::new(),
             alt_charset,
+            alt_charset_name,
             disk_stamp: None,
             image_copy: None,
             find: None,
@@ -1973,6 +1977,14 @@ impl App {
 
     /// Make the menus again (the recent files or the system changed).
     fn rebuild_menus(&mut self) {
+        // The View menu toggles the second character set, if the system
+        // has one (a system switch may change that).
+        let name = self.sys.machine.charsets().get(1).copied();
+        if name != self.alt_charset_name {
+            self.alt_charset_name = name;
+            self.alt_charset =
+                name.map(|n| &*Box::leak(format!("&{n} Character Set").into_boxed_str()));
+        }
         self.menus = menu::menus(
             self.alt_charset,
             &self.config.recent,

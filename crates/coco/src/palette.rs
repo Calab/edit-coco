@@ -52,3 +52,7 @@ pub const RGB8: [Rgb; 8] = [
 ];
 
 pub const RGB8_NAMES: [&str; 8] = ["BLK", "BLU", "GRN", "CYN", "RED", "MAG", "YEL", "WHT"];
+
+pub const RGB8_FULL_NAMES: [&str; 8] = [
+    "Black", "Blue", "Green", "Cyan", "Red", "Magenta", "Yellow", "White",
+];
