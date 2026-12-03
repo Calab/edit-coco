@@ -130,6 +130,37 @@ pub trait Machine {
     /// Code of the blank (space) character.
     fn space(&self) -> u8;
 
+    /// The colours a character code is always drawn in, as (ink, paper),
+    /// if it brings its own (the CoCo's colour graphics blocks). `None`:
+    /// the screen's text colour on the screen's background.
+    fn cell_colors(&self, _code: u8) -> Option<((u8, u8, u8), (u8, u8, u8))> {
+        None
+    }
+
+    /// The machine's own choices about how the screen looks (the CoCo's
+    /// green or orange paper, inverted colours), each cycled by a View
+    /// menu item: the item's label for each, in order, as they stand now.
+    fn options(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// Cycle option `n` of [`Machine::options`] to its next value.
+    fn cycle_option(&mut self, _n: usize) {}
+
+    /// The current value (a small number) of each option, to be kept in
+    /// the settings, and the same put back.
+    fn option_values(&self) -> Vec<u8> {
+        Vec::new()
+    }
+    fn set_option_values(&mut self, _values: &[u8]) {}
+
+    /// The screen's text, background and border colours, if the machine
+    /// decides them itself (its options say which); they replace the
+    /// system's palette.
+    fn screen_look(&self) -> Option<[(u8, u8, u8); 3]> {
+        None
+    }
+
     /// What `code` does to the text after it, if anything (see
     /// [`crate::attrs`]). Default: nothing.
     fn code_effect(&self, _code: u8) -> Option<CodeEffect> {

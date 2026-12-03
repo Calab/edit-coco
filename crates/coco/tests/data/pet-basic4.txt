@@ -1,3 +1,0 @@
-10 directory:dload"x"
-20 print"hi":catalog
-30 data dsave:dsave"y"
