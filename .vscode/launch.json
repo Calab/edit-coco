@@ -11,7 +11,7 @@
                 "args": ["build", "-p", "edit-coco", "--bin=edit-coco"],
                 "filter": { "name": "edit-coco", "kind": "bin" }
             },
-            "args": ["${workspaceFolder}/samples/Introduction-C64.SEQ"],
+            "args": ["${workspaceFolder}/samples/Intro-32.txt"],
             "cwd": "${workspaceFolder}"
         },
         {
@@ -26,12 +26,12 @@
             "cwd": "${workspaceFolder}"
         },
         {
-            "name": "Debug tests: cbm crate",
+            "name": "Debug tests: coco crate",
             "type": "lldb",
             "request": "launch",
             "cargo": {
-                "args": ["test", "--no-run", "-p", "cbm", "--lib"],
-                "filter": { "name": "cbm", "kind": "lib" }
+                "args": ["test", "--no-run", "-p", "coco", "--lib"],
+                "filter": { "name": "coco", "kind": "lib" }
             },
             "cwd": "${workspaceFolder}"
         }
@@ -41,7 +41,7 @@
             "id": "fileToEdit",
             "type": "promptString",
             "description": "File to open (a new file is created when you save)",
-            "default": "${workspaceFolder}/samples/Introduction-C64.SEQ"
+            "default": "${workspaceFolder}/samples/Intro-32.txt"
         }
     ]
 }
