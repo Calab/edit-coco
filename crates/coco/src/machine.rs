@@ -97,6 +97,22 @@ impl Machine for Coco {
         self.glyph_in(self.charset, code)
     }
 
+    /// The 40 column characters (8 rows) for the panels; in 32 columns
+    /// the 12-row glyphs cut down, and the graphics blocks too.
+    fn panel_glyph(&self, code: u8) -> Glyph {
+        if !self.model.vdg {
+            return self.glyph(code);
+        }
+        let set = self.fonts[self.charset.min(INVERSE)]
+            .as_ref()
+            .unwrap_or(&self.builtin[self.charset.min(INVERSE)]);
+        match code {
+            0x20..=0x7E => font::crop8(&set[usize::from(code)]),
+            0x80..=0xFF => font::block8(code & 15),
+            _ => [0; GLYPH_ROWS],
+        }
+    }
+
     fn charset_glyph(&self, charset: usize, code: u8) -> Glyph {
         self.glyph_in(charset, code)
     }

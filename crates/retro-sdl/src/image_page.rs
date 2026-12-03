@@ -1286,7 +1286,8 @@ impl ImagePage {
             // The two lists, above the File name row (saving) and the
             // buttons.
             let button_h = lh + pad * 2;
-            let name_row_h = if saving { row_h + pad * 3 } else { 0 };
+            // The File name row, and under it why the name can't be used.
+            let name_row_h = if saving { row_h + pad * 3 + lh } else { 0 };
             let list_top = y + lh + pad;
             let list_h = (y0 + h - pad * 3 - button_h - pad * 3 - name_row_h - list_top).max(row_h);
             let tree_box = Rect::new(lx, list_top, tree_w as u32, list_h as u32);
@@ -1540,15 +1541,13 @@ impl ImagePage {
                         self.file_type,
                     ) + pad * 4;
                 }
+                let _ = after;
                 if let Some(note) = note {
-                    // Wrapped to the room there is, so it stays in the window.
-                    let tx = after;
-                    let lines = wrap_words(ui.font, &note, rx - tx, 2);
-                    let total = row_h + pad * 3;
-                    let top = ny + (total - lines.len() as i32 * lh) / 2;
-                    for (i, line) in lines.iter().enumerate() {
+                    // Under the box, as wide as the page, so it all shows.
+                    let lines = wrap_words(ui.font, &note, rx - bx, 1);
+                    if let Some(line) = lines.first() {
                         ui.font
-                            .draw(ui.canvas, tx, top + i as i32 * lh, line, warning);
+                            .draw(ui.canvas, bx, ny + row_h + pad / 2, line, warning);
                     }
                 }
             }

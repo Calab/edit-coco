@@ -52,12 +52,17 @@ pub fn rgb((r, g, b): (u8, u8, u8)) -> Color {
 /// machine's cells are), white on transparent, tinted when drawn: the
 /// character set in use, then below it the machine's other set (for the
 /// a screen where each character has its own).
+/// The height of the atlas's third grid: 16 rows of 8-pixel glyphs.
+const PANEL_HEIGHT: usize = 16 * 8;
+
 pub fn build_atlas<'a>(
     creator: &'a TextureCreator<WindowContext>,
     machine: &dyn Machine,
 ) -> Result<Texture<'a>, String> {
     let rows = machine.glyph_height();
-    let height = 32 * rows;
+    // Then a third grid of 8-row glyphs, the machine's panel characters
+    // (see [`Machine::panel_glyph`]).
+    let height = 32 * rows + PANEL_HEIGHT;
     let mut tex = creator
         .create_texture_static(PixelFormatEnum::RGBA32, 128, height as u32)
         .map_err(|e| e.to_string())?;
@@ -80,6 +85,21 @@ pub fn build_atlas<'a>(
                         let i = ((gy + row) * 128 + gx + col) * 4;
                         px[i..i + 4].copy_from_slice(&[255, 255, 255, 255]);
                     }
+                }
+            }
+        }
+    }
+    for code in 0..=255u8 {
+        let g = machine.panel_glyph(code);
+        let (gx, gy) = (
+            (code as usize % 16) * 8,
+            32 * rows + (code as usize / 16) * 8,
+        );
+        for (row, bits) in g.iter().enumerate().take(8) {
+            for col in 0..8 {
+                if bits & (0x80 >> col) != 0 {
+                    let i = ((gy + row) * 128 + gx + col) * 4;
+                    px[i..i + 4].copy_from_slice(&[255, 255, 255, 255]);
                 }
             }
         }
@@ -116,7 +136,7 @@ impl Grid<'_, '_> {
     /// How many rows of pixels a glyph has (the atlas holds 32 of them
     /// stacked: 16 per character set, two sets).
     fn glyph_rows(&self) -> u32 {
-        (self.atlas.query().height / 32).max(1)
+        ((self.atlas.query().height - PANEL_HEIGHT as u32) / 32).max(1)
     }
 
     /// Underline the cell at (col, row): its bottom pixel row.
@@ -148,6 +168,18 @@ impl Grid<'_, '_> {
         self.atlas.set_color_mod(fg.r, fg.g, fg.b);
         let rows = self.glyph_rows() as i32;
         let top = if other { 16 * rows } else { 0 };
+        // Square cells (the panels') get the machine's 8-row characters
+        // where its screen's are taller, so they fill the cell and aren't
+        // squashed or small.
+        if self.cell_w == self.cell && rows > 8 {
+            let base = 32 * rows;
+            for (i, &code) in codes.iter().enumerate() {
+                let src = Rect::new((code as i32 % 16) * 8, base + (code as i32 / 16) * 8, 8, 8);
+                let dst = self.rect(col + i, row, 1);
+                let _ = self.canvas.copy(self.atlas, src, dst);
+            }
+            return;
+        }
         for (i, &code) in codes.iter().enumerate() {
             let src = Rect::new(
                 (code as i32 % 16) * 8,

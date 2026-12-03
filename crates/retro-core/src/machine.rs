@@ -114,6 +114,14 @@ pub trait Machine {
 
     /// How many rows tall a character cell is: 8, or 12 for the CoCo's
     /// 32-column screen.
+    /// The glyph for a code as drawn in the editor's panels (file names, the
+    /// Find box), 8 rows in a square cell: the machine's own glyph when
+    /// its cells are 8 rows, else a version cut down to 8 (the CoCo's 32
+    /// column characters are 12 rows high). Rows past the 8th are ignored.
+    fn panel_glyph(&self, code: u8) -> Glyph {
+        self.glyph(code)
+    }
+
     fn glyph_height(&self) -> usize {
         8
     }
