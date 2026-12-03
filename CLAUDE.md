@@ -44,7 +44,7 @@ fmt / clippy / tests. Done so far (git log has each step):
   checked byte for byte against the ROMs in XRoar (fixtures in
   `crates/coco/tests/fixtures`). `.BIN` and data files open as text.
 - Image Manager over coco-disk (`apps/edit-coco/src/disk.rs`, git
-  dependency on coco-disk tag v0.2.0; `Volume::volumes` counts the sides, `open_volume` opens one); two-sided images ask for a side
+  dependency on coco-disk tag v0.2.1; `Volume::volumes` counts the sides, `open_volume` opens one); two-sided images ask for a side
   (`Dialog::choose_side`, `App::image_side`).
 - 40/80 attributes: `Document` keeps a parallel attribute byte per
   character (bg bits 0-2, fg 3-5, underline 6, flash 7; 0 = the screen's
@@ -66,7 +66,7 @@ fmt / clippy / tests. Done so far (git log has each step):
   only keeps Windows from taking it for the language hotkey).
 
 ## To do
-1. coco-disk 0.2.0 is on GitHub (not crates.io). README screenshots (Steve).
+1. coco-disk 0.2.1 is on GitHub (not crates.io). README screenshots (Steve).
 2. `retro_core::attrs` (colour/reverse control codes) is unused by the
    CoCo; could go. Tests in config.rs and tabs.rs still use c64/atari names.
 3. An Export menu item for "text without attributes" (Save as text covers
