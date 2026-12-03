@@ -127,14 +127,11 @@ impl DiskImages for CocoDisks {
     /// Two when it holds an RS-DOS disk on each of two sides (the front
     /// and the back of a double-sided drive).
     fn volumes(&self, bytes: &[u8]) -> u32 {
-        if two_sided(bytes).is_some() { 2 } else { 1 }
+        DiskImage::from_bytes(bytes).map_or(1, |image| Volume::volumes(&image))
     }
 
     fn open_side(&self, bytes: &[u8], side: u32) -> DiskResult<Box<dyn DiskVolume>> {
-        let image = match two_sided(bytes) {
-            Some(image) => image,
-            None => DiskImage::from_bytes(bytes).map_err(error)?,
-        };
+        let image = DiskImage::from_bytes(bytes).map_err(error)?;
         volume(Volume::open_side(image, side).map_err(error)?)
     }
 
@@ -193,21 +190,6 @@ impl DiskImages for CocoDisks {
 
 struct CocoVolume(Volume);
 
-/// The image as a double-sided one, if it holds an RS-DOS disk on each
-/// side. (A raw image doesn't say how many sides it has, so one that is
-/// taken for single-sided is tried as double-sided too.)
-fn two_sided(bytes: &[u8]) -> Option<DiskImage> {
-    let image = DiskImage::from_bytes(bytes).ok()?;
-    let image = if image.sides() == 2 {
-        image
-    } else {
-        let mut two = image;
-        two.set_sides(2).ok()?;
-        two
-    };
-    (Volume::open_side(image.clone(), 0).is_ok() && Volume::open_side(image.clone(), 1).is_ok())
-        .then_some(image)
-}
 
 /// `GAMES/PACMAN` from `["GAMES", "PACMAN"]`.
 fn join(path: &[Vec<u8>]) -> Vec<u8> {

@@ -74,8 +74,8 @@ cargo build --release -p edit-coco
 ```
 
 The program is written to `target/release/edit-coco`. SDL2 is compiled from
-source and linked in, so the result doesn't need SDL installed. Until
-coco-disk is released, it is read from `../coco-disk` beside this folder.
+source and linked in, so the result doesn't need SDL installed. The coco-disk library
+is fetched from GitHub (a pinned release tag) when you build.
 
 The icons in `assets/icons` are the 32 column screen's `A`, drawn from the
 font's 8x12 cell. To make them again:
