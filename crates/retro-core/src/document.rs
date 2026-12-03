@@ -11,6 +11,11 @@ pub struct Pos {
 #[derive(Debug, Clone)]
 pub struct Document {
     lines: Vec<Vec<u8>>,
+    /// One attribute byte per character, line for line the same lengths as
+    /// `lines` (0 is "no attribute": the screen's own colours).
+    attrs: Vec<Vec<u8>>,
+    /// The attribute typing gives (0 for none).
+    pub typing_attr: u8,
     cursor: Pos,
     /// Whether the last line ends with a line terminator on disk.
     pub final_eol: bool,
@@ -29,6 +34,7 @@ pub struct Document {
 #[derive(Debug, Clone)]
 pub struct Snapshot {
     lines: Vec<Vec<u8>>,
+    attrs: Vec<Vec<u8>>,
     cursor: Pos,
     version: u64,
 }
@@ -57,6 +63,8 @@ impl Document {
             lines.push(Vec::new());
         }
         Self {
+            attrs: lines.iter().map(|l| vec![0; l.len()]).collect(),
+            typing_attr: 0,
             lines,
             cursor: Pos::default(),
             final_eol,
@@ -70,6 +78,51 @@ impl Document {
 
     pub fn lines(&self) -> &[Vec<u8>] {
         &self.lines
+    }
+
+    /// The attribute bytes of a line (as long as the line).
+    pub fn attr_line(&self, i: usize) -> &[u8] {
+        &self.attrs[i]
+    }
+
+    /// Whether any character has an attribute.
+    pub fn has_attrs(&self) -> bool {
+        self.attrs.iter().any(|l| l.iter().any(|&a| a != 0))
+    }
+
+    /// Give every character an attribute of 0 (used when the system has none).
+    pub fn clear_attrs(&mut self) {
+        for l in &mut self.attrs {
+            l.iter_mut().for_each(|a| *a = 0);
+        }
+    }
+
+    /// Replace the attributes (one list per line, each as long as its line).
+    /// Lists of the wrong length are padded or cut.
+    pub fn set_attrs(&mut self, attrs: Vec<Vec<u8>>) {
+        for (i, line) in self.lines.iter().enumerate() {
+            let mut a = attrs.get(i).cloned().unwrap_or_default();
+            a.resize(line.len(), 0);
+            self.attrs[i] = a;
+        }
+    }
+
+    /// Set the attribute of the characters between two positions.
+    pub fn set_attr_range(&mut self, a: Pos, b: Pos, attr: u8) {
+        self.touch();
+        for (l, attrs) in self
+            .attrs
+            .iter_mut()
+            .enumerate()
+            .take(b.line + 1)
+            .skip(a.line)
+        {
+            let from = if l == a.line { a.col } else { 0 };
+            let to = if l == b.line { b.col } else { attrs.len() };
+            for x in &mut attrs[from.min(to)..to] {
+                *x = attr;
+            }
+        }
     }
 
     pub fn line(&self, i: usize) -> &[u8] {
@@ -122,6 +175,7 @@ impl Document {
     pub fn snapshot(&self) -> Snapshot {
         Snapshot {
             lines: self.lines.clone(),
+            attrs: self.attrs.clone(),
             cursor: self.cursor,
             version: self.version,
         }
@@ -129,6 +183,7 @@ impl Document {
 
     pub fn restore(&mut self, s: Snapshot) {
         self.lines = s.lines;
+        self.attrs = s.attrs;
         self.cursor = s.cursor;
         self.version = s.version;
     }
@@ -149,10 +204,15 @@ impl Document {
     pub fn delete_range(&mut self, a: Pos, b: Pos) {
         self.touch();
         let tail = self.lines[b.line][b.col..].to_vec();
+        let attr_tail = self.attrs[b.line][b.col..].to_vec();
         self.lines.drain(a.line + 1..=b.line);
+        self.attrs.drain(a.line + 1..=b.line);
         let line = &mut self.lines[a.line];
         line.truncate(a.col);
         line.extend(tail);
+        let attrs = &mut self.attrs[a.line];
+        attrs.truncate(a.col);
+        attrs.extend(attr_tail);
         self.cursor = a;
     }
 
@@ -163,21 +223,31 @@ impl Document {
             return;
         };
         let Pos { line, col } = self.cursor;
+        let ta = self.typing_attr;
         self.touch();
         if first_lines.is_empty() {
             self.lines[line].splice(col..col, last.iter().copied());
+            self.attrs[line].splice(col..col, last.iter().map(|_| ta));
             self.cursor.col += last.len();
             return;
         }
         let tail = self.lines[line].split_off(col);
+        let attr_tail = self.attrs[line].split_off(col);
         self.lines[line].extend_from_slice(&first_lines[0]);
+        self.attrs[line].extend(first_lines[0].iter().map(|_| ta));
         let mut new_lines: Vec<Vec<u8>> = first_lines[1..].to_vec();
+        let mut new_attrs: Vec<Vec<u8>> =
+            first_lines[1..].iter().map(|l| vec![ta; l.len()]).collect();
         let mut end = last.clone();
         let end_col = end.len();
         end.extend(tail);
+        let mut end_attrs = vec![ta; end_col];
+        end_attrs.extend(attr_tail);
         new_lines.push(end);
+        new_attrs.push(end_attrs);
         let n = new_lines.len();
         self.lines.splice(line + 1..line + 1, new_lines);
+        self.attrs.splice(line + 1..line + 1, new_attrs);
         self.cursor = Pos {
             line: line + n,
             col: end_col,
@@ -188,11 +258,18 @@ impl Document {
     pub fn type_code(&mut self, code: u8) {
         let Pos { col, .. } = self.cursor;
         let overwrite = self.overwrite;
+        let (ta, row) = (self.typing_attr, self.cursor.line);
         let line = self.cur_line_mut();
-        if overwrite && col < line.len() {
+        let over = overwrite && col < line.len();
+        if over {
             line[col] = code;
         } else {
             line.insert(col, code);
+        }
+        if over {
+            self.attrs[row][col] = ta;
+        } else {
+            self.attrs[row].insert(col, ta);
         }
         self.cursor.col += 1;
     }
@@ -201,7 +278,9 @@ impl Document {
     pub fn new_line(&mut self) {
         let Pos { line, col } = self.cursor;
         let rest = self.cur_line_mut().split_off(col);
+        let attr_rest = self.attrs[line].split_off(col);
         self.lines.insert(line + 1, rest);
+        self.attrs.insert(line + 1, attr_rest);
         self.cursor = Pos {
             line: line + 1,
             col: 0,
@@ -213,13 +292,16 @@ impl Document {
         let Pos { line, col } = self.cursor;
         if col > 0 {
             self.cur_line_mut().remove(col - 1);
+            self.attrs[line].remove(col - 1);
             self.cursor.col -= 1;
         } else if line > 0 {
             let removed = self.lines.remove(line);
+            let removed_attrs = self.attrs.remove(line);
             self.touch();
             let prev = &mut self.lines[line - 1];
             let new_col = prev.len();
             prev.extend(removed);
+            self.attrs[line - 1].extend(removed_attrs);
             self.cursor = Pos {
                 line: line - 1,
                 col: new_col,
@@ -232,16 +314,20 @@ impl Document {
         let Pos { line, col } = self.cursor;
         if col < self.lines[line].len() {
             self.cur_line_mut().remove(col);
+            self.attrs[line].remove(col);
         } else if line + 1 < self.lines.len() {
             let next = self.lines.remove(line + 1);
+            let next_attrs = self.attrs.remove(line + 1);
             self.cur_line_mut().extend(next);
+            self.attrs[line].extend(next_attrs);
         }
     }
 
     /// Insert a blank at the cursor without moving it (Atari "insert char").
     pub fn insert_space(&mut self, space: u8) {
-        let col = self.cursor.col;
+        let (col, row, ta) = (self.cursor.col, self.cursor.line, self.typing_attr);
         self.cur_line_mut().insert(col, space);
+        self.attrs[row].insert(col, ta);
     }
 
     /// Delete the whole current line (Atari SHIFT+DELETE).
@@ -249,8 +335,10 @@ impl Document {
         self.touch();
         if self.lines.len() == 1 {
             self.lines[0].clear();
+            self.attrs[0].clear();
         } else {
             self.lines.remove(self.cursor.line);
+            self.attrs.remove(self.cursor.line);
         }
         let line = self.cursor.line.min(self.lines.len() - 1);
         self.cursor = Pos { line, col: 0 };
@@ -260,6 +348,7 @@ impl Document {
     pub fn insert_line(&mut self) {
         self.touch();
         self.lines.insert(self.cursor.line, Vec::new());
+        self.attrs.insert(self.cursor.line, Vec::new());
         self.cursor.col = 0;
     }
 
@@ -357,7 +446,9 @@ impl Document {
     /// that is past the end of the line.
     pub fn move_to_col_padded(&mut self, col: usize, space: u8) {
         if col > self.lines[self.cursor.line].len() {
+            let (row, ta) = (self.cursor.line, self.typing_attr);
             self.cur_line_mut().resize(col, space);
+            self.attrs[row].resize(col, ta);
         }
         self.cursor.col = col;
     }
@@ -395,6 +486,28 @@ fn word_class(c: u8) -> WordClass {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn attributes_follow_the_text() {
+        let mut d = Document::from_lines(vec![b"AB".to_vec(), b"CD".to_vec()], true);
+        d.set_attr_range(Pos { line: 0, col: 1 }, Pos { line: 1, col: 1 }, 9);
+        assert_eq!(d.attr_line(0), [0, 9]);
+        assert_eq!(d.attr_line(1), [9, 0]);
+        d.set_cursor(Pos { line: 0, col: 2 });
+        d.typing_attr = 5;
+        d.type_code(b'X');
+        d.delete_forward(); // joins "CD"
+        assert_eq!(d.line(0), b"ABXCD");
+        assert_eq!(d.attr_line(0), [0, 9, 5, 9, 0]);
+        d.set_cursor(Pos { line: 0, col: 2 });
+        d.new_line();
+        assert_eq!(d.attr_line(1), [5, 9, 0]);
+        d.backspace();
+        assert_eq!(d.attr_line(0), [0, 9, 5, 9, 0]);
+        assert!(d.has_attrs());
+        d.clear_attrs();
+        assert!(!d.has_attrs());
+    }
 
     #[test]
     fn moves_by_words() {

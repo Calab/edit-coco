@@ -402,6 +402,26 @@ impl App {
                         grid.codes(x, screen, &[code], sel_fg);
                         continue;
                     }
+                    // Characters with an attribute (the CoCo's 40 and 80
+                    // columns).
+                    if let Some(al) = doc
+                        .attr_line(i)
+                        .get(col)
+                        .filter(|&&a| a != 0)
+                        .and_then(|&a| machine.attr_look(a))
+                    {
+                        let (r, g, b) = al.bg;
+                        grid.fill(x, screen, 1, Color::RGB(r, g, b));
+                        if !(al.flash && !flash_on) {
+                            let (r, g, b) = al.fg;
+                            let ink = Color::RGB(r, g, b);
+                            grid.codes(x, screen, &[code], ink);
+                            if al.underline {
+                                grid.underline(x, screen, ink);
+                            }
+                        }
+                        continue;
+                    }
                     let look = looks[col];
                     // Highlighted control codes stand out; otherwise
                     // characters past the warning column use the warning
@@ -528,6 +548,13 @@ impl App {
                 other => other,
             };
             parts.push((label.into(), t.highlight));
+        }
+        if let Some(def) = self.sys.machine.attr_default() {
+            let a = match doc.typing_attr {
+                0 => def,
+                a => a,
+            };
+            parts.push((self.sys.machine.attr_name(a), t.highlight));
         }
         if !self.config.show_codes {
             parts.push(("Codes hidden".into(), t.highlight));

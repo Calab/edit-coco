@@ -72,6 +72,15 @@ pub type Glyph = [u8; GLYPH_ROWS];
 /// A colour as red, green and blue.
 pub type Rgb = (u8, u8, u8);
 
+/// How a character attribute draws.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AttrLook {
+    pub fg: Rgb,
+    pub bg: Rgb,
+    pub underline: bool,
+    pub flash: bool,
+}
+
 /// How the text cursor looks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CursorStyle {
@@ -149,6 +158,24 @@ pub trait Machine {
     /// if it brings its own (the CoCo's colour graphics blocks). `None`:
     /// the screen's text colour on the screen's background.
     fn cell_colors(&self, _code: u8) -> Option<(Rgb, Rgb)> {
+        None
+    }
+
+    /// The attribute byte of text that has none, if the machine gives
+    /// characters attributes (the CoCo's 40 and 80 columns): background in
+    /// bits 0-2, foreground in 3-5, underline in 6, flash in 7. A document's
+    /// attribute of 0 means this one.
+    fn attr_default(&self) -> Option<u8> {
+        None
+    }
+
+    /// An attribute in words, for the status bar ("BLK on GRN").
+    fn attr_name(&self, _attr: u8) -> String {
+        String::new()
+    }
+
+    /// How an attribute byte (never 0) draws.
+    fn attr_look(&self, _attr: u8) -> Option<AttrLook> {
         None
     }
 

@@ -7,7 +7,7 @@
 //! 4-6, the pattern in bits 0-3). Codes below $20 and $7F are controls,
 //! shown blank.
 
-use retro_core::machine::CursorStyle;
+use retro_core::machine::{AttrLook, CursorStyle};
 use retro_core::machine::{GLYPH_ROWS, Glyph};
 use retro_core::{FileFormat, Machine};
 
@@ -161,6 +161,32 @@ impl Machine for Coco {
     fn cell_colors(&self, code: u8) -> Option<(palette::Rgb, palette::Rgb)> {
         (self.model.vdg && code >= 0x80)
             .then(|| (palette::VDG[usize::from(code >> 4) & 7], (0, 0, 0)))
+    }
+
+    /// 40 and 80 columns: the screen's text on its background.
+    fn attr_default(&self) -> Option<u8> {
+        (!self.model.vdg).then_some(self.background | self.text << 3)
+    }
+
+    fn attr_name(&self, attr: u8) -> String {
+        let n = palette::RGB8_NAMES;
+        format!(
+            "{} on {}{}{}",
+            n[usize::from(attr >> 3 & 7)],
+            n[usize::from(attr & 7)],
+            if attr & 0x40 != 0 { " UL" } else { "" },
+            if attr & 0x80 != 0 { " FLASH" } else { "" },
+        )
+    }
+
+    /// Background in bits 0-2, foreground in 3-5, underline 6, flash 7.
+    fn attr_look(&self, attr: u8) -> Option<AttrLook> {
+        (!self.model.vdg).then(|| AttrLook {
+            bg: palette::RGB8[usize::from(attr & 7)],
+            fg: palette::RGB8[usize::from(attr >> 3 & 7)],
+            underline: attr & 0x40 != 0,
+            flash: attr & 0x80 != 0,
+        })
     }
 
     /// 32 columns: a block that changes through the seven colours that

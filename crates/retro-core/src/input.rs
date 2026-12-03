@@ -77,6 +77,19 @@ impl KeyInput {
     }
 }
 
+/// A change to the character attribute (the CoCo's 40 and 80 column modes).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AttrChange {
+    /// Foreground colour 0-7.
+    Foreground(u8),
+    /// Background colour 0-7.
+    Background(u8),
+    ToggleUnderline,
+    ToggleFlash,
+    /// Back to the screen's own colours, no underline or flash.
+    Reset,
+}
+
 /// What a keystroke does to the document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EditAction {
@@ -109,6 +122,8 @@ pub enum EditAction {
     ClearTabStop,
     ToggleOverwrite,
     ToggleInverse,
+    /// Change the attribute that typing (and the selection) takes.
+    Attr(AttrChange),
     /// ESC was pressed: the next key is inserted literally.
     EscapePending,
     /// The key does nothing.

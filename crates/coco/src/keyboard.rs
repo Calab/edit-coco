@@ -7,7 +7,7 @@
 //! V B (the CoCo's own 16 keys from Q to B) type the 16 blocks in it, the
 //! empty block on Q.
 
-use retro_core::{EditAction, Key, KeyInput, KeyboardRules};
+use retro_core::{AttrChange, EditAction, Key, KeyInput, KeyboardRules};
 
 use crate::model::Model;
 use crate::palette::VDG_NAMES;
@@ -51,6 +51,17 @@ impl CocoKeyboard {
         let _ = VDG_NAMES;
         match key {
             Key::Char(c) if (' '..='~').contains(&c) => EditAction::Insert(c as u8),
+            // 40 and 80 columns: the right Alt sets the attribute. 1-8 are
+            // the foreground colours (with Shift the background), U and F
+            // underline and flash, 0 clears them.
+            Key::Commodore(c) if !self.model.vdg => match c {
+                '1'..='8' if mods.shift => EditAction::Attr(AttrChange::Background(c as u8 - b'1')),
+                '1'..='8' => EditAction::Attr(AttrChange::Foreground(c as u8 - b'1')),
+                'u' | 'U' => EditAction::Attr(AttrChange::ToggleUnderline),
+                'f' | 'F' => EditAction::Attr(AttrChange::ToggleFlash),
+                '0' => EditAction::Attr(AttrChange::Reset),
+                _ => EditAction::None,
+            },
             Key::Char(_) | Key::Function(_) | Key::Escape | Key::Commodore(_) => EditAction::None,
             Key::Control('0') if self.model.vdg => {
                 self.colour = (self.colour + 1) % 8;
@@ -168,5 +179,32 @@ mod tests {
         let mut k = CocoKeyboard::new(&COCO_40);
         assert_eq!(ctrl(&mut k, Control('b')), EditAction::None);
         assert!(k.indicators().is_empty());
+    }
+
+    #[test]
+    fn right_alt_sets_attributes_in_40_columns_only() {
+        let alt = |c, shift| KeyInput {
+            key: Commodore(c),
+            mods: Mods {
+                shift,
+                commodore: true,
+                ..Mods::default()
+            },
+        };
+        let mut k = CocoKeyboard::new(&COCO_40);
+        assert_eq!(
+            k.handle(alt('1', false)),
+            EditAction::Attr(AttrChange::Foreground(0))
+        );
+        assert_eq!(
+            k.handle(alt('3', true)),
+            EditAction::Attr(AttrChange::Background(2))
+        );
+        assert_eq!(
+            k.handle(alt('u', false)),
+            EditAction::Attr(AttrChange::ToggleUnderline)
+        );
+        let mut k = CocoKeyboard::new(&COCO_32);
+        assert_eq!(k.handle(alt('1', false)), EditAction::None);
     }
 }

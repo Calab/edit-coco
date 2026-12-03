@@ -2,7 +2,7 @@
 //! applying [`EditAction`]s.
 
 use crate::document::{Document, Pos, Snapshot};
-use crate::input::EditAction;
+use crate::input::{AttrChange, EditAction};
 use crate::layout::{Layout, WrapMode};
 use crate::machine::Machine;
 use crate::tabs::TabStops;
@@ -284,6 +284,10 @@ impl Editor {
             }
         }
 
+        if let Attr(change) = action {
+            return self.change_attr(change, machine);
+        }
+
         let vertical = matches!(action, MoveUp | MoveDown | PageUp | PageDown);
         if vertical {
             let doc = &mut self.doc;
@@ -396,12 +400,37 @@ impl Editor {
             DocStart => self.doc.doc_start(),
             DocEnd => self.doc.doc_end(),
             ToggleOverwrite => self.doc.overwrite = !self.doc.overwrite,
-            ToggleInverse | EscapePending => {}
+            ToggleInverse | EscapePending | Attr(_) => {}
             EditAction::None => return false,
             MoveUp | MoveDown | PageUp | PageDown => unreachable!(),
         }
         self.snap(layout);
         self.scroll_to_cursor(layout);
+        true
+    }
+
+    /// Change the attribute typing takes, and that of the selected text.
+    fn change_attr(&mut self, change: AttrChange, machine: &dyn Machine) -> bool {
+        let Some(default) = machine.attr_default() else {
+            return false;
+        };
+        let cur = match self.doc.typing_attr {
+            0 => default,
+            a => a,
+        };
+        let new = match change {
+            AttrChange::Foreground(c) => cur & !0o70 | (c & 7) << 3,
+            AttrChange::Background(c) => cur & !7 | (c & 7),
+            AttrChange::ToggleUnderline => cur ^ 0x40,
+            AttrChange::ToggleFlash => cur ^ 0x80,
+            AttrChange::Reset => default,
+        };
+        let new = if new == default { 0 } else { new };
+        self.doc.typing_attr = new;
+        if let Some((a, b)) = self.selection() {
+            self.checkpoint(Option::None);
+            self.doc.set_attr_range(a, b, new);
+        }
         true
     }
 
