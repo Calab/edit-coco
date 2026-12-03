@@ -93,9 +93,12 @@ const COCO_HELP: &[&str] = &[
     "The status bar shows the attribute. Attributes are",
     "kept in .SCR files; text and BASIC files have none.",
     "",
+    "F5 / F6 change the screen: green or orange, and",
+    "normal or inverted colours (32 columns); the text",
+    "and background colour (40 and 80). The same are in",
+    "the View menu and Preferences.",
     "F7 switches between the lower case and inverse",
-    "character sets. View > Screen picks a green or",
-    "orange screen; View > Colors inverts them.",
+    "character sets.",
 ];
 
 /// Copyright notice details, for About and Licensing.

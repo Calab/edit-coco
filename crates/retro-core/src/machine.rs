@@ -207,6 +207,12 @@ pub trait Machine {
         Vec::new()
     }
 
+    /// Each option's title and the names of its values (the Preferences
+    /// page shows them as choices), in the order of [`Machine::options`].
+    fn option_choices(&self) -> Vec<(String, Vec<String>)> {
+        Vec::new()
+    }
+
     /// Cycle option `n` of [`Machine::options`] to its next value.
     fn cycle_option(&mut self, _n: usize) {}
 

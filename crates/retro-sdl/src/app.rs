@@ -3632,6 +3632,7 @@ impl App {
         let mut p = Prefs::new(
             self.sys.colors.is_some(),
             self.sys.colors.is_some_and(|c| c.lums > 1),
+            self.sys.machine.options().len(),
         );
         p.focus_on(focus);
         self.dir_sel = Sel::at_end(self.config.default_dir.chars().count());
@@ -3663,6 +3664,20 @@ impl App {
             dir_path: &self.config.default_dir,
             dir_sel: self.dir_sel.clone(),
             save_on_exit: self.config.save_on_exit,
+            options: {
+                let values = self.sys.machine.option_values();
+                self.sys
+                    .machine
+                    .option_choices()
+                    .into_iter()
+                    .zip(values)
+                    .map(|((title, choices), value)| prefs::MachineOptionView {
+                        title,
+                        choices,
+                        value: usize::from(value),
+                    })
+                    .collect()
+            },
             colors: self
                 .sys
                 .colors
@@ -3680,6 +3695,23 @@ impl App {
         }
     }
 
+    /// Set the machine's option `n` to value `i` (Preferences).
+    fn set_machine_option(&mut self, n: u8, i: usize) {
+        let mut values = self.sys.machine.option_values();
+        if let Some(v) = values.get_mut(usize::from(n)) {
+            *v = i as u8;
+            self.sys.machine.set_option_values(&values);
+            self.options_changed();
+        }
+    }
+
+    /// The machine's options changed: keep them in the settings, and show
+    /// them in the View menu.
+    fn options_changed(&mut self) {
+        self.config.options = self.sys.machine.option_values();
+        self.rebuild_menus();
+    }
+
     /// The selected option of a choice field and how many options it has.
     fn choice_state(&self, f: Field) -> Option<(usize, usize)> {
         Some(match f {
@@ -3688,6 +3720,13 @@ impl App {
                 self.sys.machine.charset(),
                 self.sys.machine.charsets().len(),
             ),
+            Field::MachineOption(n) => {
+                let choices = self.sys.machine.option_choices();
+                (
+                    usize::from(*self.sys.machine.option_values().get(usize::from(n))?),
+                    choices.get(usize::from(n))?.1.len(),
+                )
+            }
             Field::RightAlt => (usize::from(!self.config.right_alt_attr), 2),
             Field::LeftControl => (usize::from(!self.config.left_control), 2),
             Field::DirMode => (usize::from(self.config.dir_mode == DirMode::Fixed), 2),
@@ -3702,6 +3741,7 @@ impl App {
             (Field::Zoom, Op::Dec) => self.set_scale(self.config.scale as i32 - 1),
             (Field::Zoom, Op::Inc) => self.set_scale(self.config.scale as i32 + 1),
             (Field::Charset, Op::Choose(i)) => self.set_charset(i),
+            (Field::MachineOption(n), Op::Choose(i)) => self.set_machine_option(n, i),
             (Field::RightAlt, Op::Choose(i)) => self.config.right_alt_attr = i == 0,
             (Field::LeftControl, Op::Choose(i)) => self.config.left_control = i == 0,
             (Field::LineNumbers, Op::Toggle) => {
@@ -3767,6 +3807,8 @@ impl App {
         self.config = d;
         self.set_wrap(self.config.wrap == WrapMode::Native);
         self.set_charset(self.config.charset);
+        self.sys.machine.set_option_values(&self.config.options);
+        self.rebuild_menus();
         self.message = Some("Preferences set to defaults".into());
     }
 
@@ -4129,8 +4171,7 @@ impl App {
             }
             MachineOption(n) => {
                 self.sys.machine.cycle_option(usize::from(n));
-                self.config.options = self.sys.machine.option_values();
-                self.rebuild_menus();
+                self.options_changed();
             }
             Preferences => self.open_prefs(Field::Wrap),
             KeyHelp => {
@@ -4731,11 +4772,6 @@ impl App {
             return false;
         }
 
-        // Shift+F5: Highlight Codes.
-        if k == Keycode::F5 && shift && !alt && !machine_ctrl && !attr_key {
-            self.command(Command::ToggleHighlightCodes, ctx);
-            return false;
-        }
         // F3 / Shift+F3: Find Next / Previous.
         if k == Keycode::F3 && !alt && !machine_ctrl {
             let c = if shift {
@@ -4755,8 +4791,12 @@ impl App {
             Keycode::F4 => Some(Command::ToggleWrap),
             Keycode::F8 => Some(Command::ToggleHex),
             Keycode::F7 => Some(Command::ToggleCharset),
-            Keycode::F5 => Some(Command::ToggleShowCodes),
-            Keycode::F6 => Some(Command::ToggleActOnCodes),
+            // The machine's own choices (the CoCo's screen colour, or in
+            // 40 and 80 columns the text and background colour).
+            Keycode::F5 if !self.sys.machine.options().is_empty() => {
+                Some(Command::MachineOption(0))
+            }
+            Keycode::F6 if self.sys.machine.options().len() > 1 => Some(Command::MachineOption(1)),
             Keycode::F9 => {
                 self.open_prefs(Field::WarnOn);
                 return false;

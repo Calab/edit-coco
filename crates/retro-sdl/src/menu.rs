@@ -188,7 +188,15 @@ pub fn menus(
                     for (n, label) in options.iter().enumerate() {
                         v.push(Item {
                             label: std::borrow::Cow::Owned(label.clone()),
-                            ..item("", "", MachineOption(n as u8))
+                            ..item(
+                                "",
+                                match n {
+                                    0 => "F5",
+                                    1 => "F6",
+                                    _ => "",
+                                },
+                                MachineOption(n as u8),
+                            )
                         });
                     }
                 }

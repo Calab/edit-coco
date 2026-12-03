@@ -27,6 +27,8 @@ pub enum Field {
     BrdLum,
     ResetColors,
     Charset,
+    /// One of the machine's own choices (the CoCo's screen colour).
+    MachineOption(u8),
     RightAlt,
     LeftControl,
     WarnOn,
@@ -42,7 +44,7 @@ pub enum Field {
 
 /// The controls in Tab order. Colour controls only appear when the
 /// machine has a colour model.
-fn order(colors: bool, lums: bool) -> Vec<Field> {
+fn order(colors: bool, lums: bool, options: usize) -> Vec<Field> {
     use Field::*;
     let mut v = vec![Wrap, LineNumbers, Zoom];
     if colors && lums {
@@ -50,6 +52,7 @@ fn order(colors: bool, lums: bool) -> Vec<Field> {
     } else if colors {
         v.extend([FgHue, BgHue, BrdHue, ResetColors]);
     }
+    v.extend((0..options).map(|n| MachineOption(n as u8)));
     v.extend([Charset, RightAlt]);
     if cfg!(target_os = "macos") {
         v.push(LeftControl);
@@ -86,6 +89,15 @@ pub struct View<'a> {
     pub dir_sel: Sel,
     pub save_on_exit: bool,
     pub colors: Option<ColorView>,
+    /// The machine's own choices.
+    pub options: Vec<MachineOptionView>,
+}
+
+/// One of the machine's choices as the page shows it.
+pub struct MachineOptionView {
+    pub title: String,
+    pub choices: Vec<String>,
+    pub value: usize,
 }
 
 /// The text, background and border colour choices.
@@ -111,9 +123,9 @@ pub struct Prefs {
 impl Prefs {
     /// `lums`: the colours have luminances to choose (the Atari's), not
     /// just a list of colours.
-    pub fn new(colors: bool, lums: bool) -> Self {
+    pub fn new(colors: bool, lums: bool, options: usize) -> Self {
         Self {
-            order: order(colors, lums),
+            order: order(colors, lums, options),
             focus: 0,
             hits: Vec::new(),
             edges: Vec::new(),
@@ -164,7 +176,7 @@ impl Prefs {
 
         let lh = font.line_height();
         let row = row_height(lh, pad);
-        let rows = rows(v.colors.is_some());
+        let rows = rows(v.colors.is_some(), &v.options);
         let label_w = label_width(font, &rows);
         let (full_w, h) = page_size(font, pad, v);
         let w = full_w.min(width as i32 - pad * 4);
@@ -236,6 +248,11 @@ impl Prefs {
                 }
                 Row::Charset => {
                     ui.choice(Field::Charset, cx, y, v.charsets, v.charset);
+                }
+                Row::MachineOption(n) => {
+                    let o = &v.options[usize::from(*n)];
+                    let names: Vec<&str> = o.choices.iter().map(String::as_str).collect();
+                    ui.choice(Field::MachineOption(*n), cx, y, &names, o.value);
                 }
                 Row::LeftControl => {
                     ui.choice(
@@ -336,6 +353,7 @@ impl Prefs {
 
 #[derive(PartialEq)]
 enum Row {
+    MachineOption(u8),
     Wrap,
     Zoom,
     Text,
@@ -351,25 +369,31 @@ enum Row {
 }
 
 /// The labelled rows of the form, top to bottom.
-fn rows(colors: bool) -> Vec<(&'static str, Row)> {
-    let mut rows = vec![("Display width", Row::Wrap), ("Zoom", Row::Zoom)];
+fn rows(colors: bool, options: &[MachineOptionView]) -> Vec<(String, Row)> {
+    let mut rows = vec![
+        ("Display width".to_string(), Row::Wrap),
+        ("Zoom".to_string(), Row::Zoom),
+    ];
     if colors {
-        rows.push(("Text color", Row::Text));
-        rows.push(("Background color", Row::Background));
-        rows.push(("Border color", Row::Border));
+        rows.push(("Text color".into(), Row::Text));
+        rows.push(("Background color".into(), Row::Background));
+        rows.push(("Border color".into(), Row::Border));
+    }
+    for (n, o) in options.iter().enumerate() {
+        rows.push((o.title.clone(), Row::MachineOption(n as u8)));
     }
     rows.extend([
-        ("Character set", Row::Charset),
-        ("Right Alt key", Row::RightAlt),
+        ("Character set".to_string(), Row::Charset),
+        ("Right Alt key".to_string(), Row::RightAlt),
     ]);
     if cfg!(target_os = "macos") {
-        rows.push(("Left Control key", Row::LeftControl));
+        rows.push(("Left Control key".to_string(), Row::LeftControl));
     }
-    rows.push(("Line length warning", Row::Warn));
+    rows.push(("Line length warning".to_string(), Row::Warn));
     rows.extend([
-        ("Default folder", Row::Dir),
-        ("", Row::DirPath),
-        ("Preferences", Row::Save),
+        ("Default folder".to_string(), Row::Dir),
+        (String::new(), Row::DirPath),
+        ("Preferences".to_string(), Row::Save),
     ]);
     rows
 }
@@ -380,7 +404,7 @@ fn row_height(lh: i32, pad: i32) -> i32 {
     lh + pad + pad / 2
 }
 
-fn label_width(font: &mut UiFont, rows: &[(&str, Row)]) -> i32 {
+fn label_width(font: &mut UiFont, rows: &[(String, Row)]) -> i32 {
     rows.iter().map(|(l, _)| font.measure(l)).max().unwrap_or(0)
 }
 
@@ -405,7 +429,7 @@ const RIGHT_ALT: [&str; 2] = [
 /// wide enough for its widest row.
 pub fn page_size(font: &mut UiFont, pad: i32, v: &View) -> (i32, i32) {
     let lh = font.line_height();
-    let rows = rows(v.colors.is_some());
+    let rows = rows(v.colors.is_some(), &v.options);
     let label_w = label_width(font, &rows);
     let widest = rows
         .iter()
@@ -465,6 +489,14 @@ fn row_width(font: &mut UiFont, p: i32, v: &View, row: &Row) -> i32 {
             w
         }
         Row::Charset => choice(font, v.charsets),
+        Row::MachineOption(n) => {
+            let names: Vec<&str> = v.options[usize::from(*n)]
+                .choices
+                .iter()
+                .map(String::as_str)
+                .collect();
+            choice(font, &names)
+        }
         Row::RightAlt => choice(font, &RIGHT_ALT),
         Row::LeftControl => choice(font, &LEFT_CONTROL),
         Row::Warn => checkbox(font, "On") + p * 6 + font.measure("after column") + spinner(font, 4),

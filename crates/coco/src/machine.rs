@@ -237,6 +237,20 @@ impl Machine for Coco {
         ]
     }
 
+    fn option_choices(&self) -> Vec<(String, Vec<String>)> {
+        let names = |list: &[&str]| list.iter().map(|s| s.to_string()).collect();
+        if !self.model.vdg {
+            return vec![
+                ("Text color".into(), names(&palette::RGB8_NAMES)),
+                ("Background color".into(), names(&palette::RGB8_NAMES)),
+            ];
+        }
+        vec![
+            ("Screen".into(), names(&["Green", "Orange"])),
+            ("Colors".into(), names(&["Normal", "Inverted"])),
+        ]
+    }
+
     fn cycle_option(&mut self, n: usize) {
         if !self.model.vdg {
             match n {

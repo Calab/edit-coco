@@ -740,6 +740,9 @@ impl App {
              F2  Save\n\
              F3 / Shift+F3  Find next / previous\n\
              F4  The system's own width / window width\n\
+             F5 / F6  The machine's screen choices: green or orange and\n\
+             \x20        normal or inverted (32 columns); text and\n\
+             \x20        background colour (40 and 80)\n\
              F7  Lower case / inverse letters (32 columns)\n\
              F8  Editor Hex view (Esc or F8 closes; Print prints it)\n\
              F9  Preferences\n\

@@ -29,7 +29,7 @@ start the editor without a file and use File > Open.
   or the window's width (F4).
 - **32 columns**: 8x12 characters from the HotCoCo fonts, in the lower case
   set or the inverse capitals (F7), dark text on a green or orange screen
-  (View > Screen), with the colours invertible (View > Colors). The cursor
+  (View > Screen, F5), with the colours invertible (View > Colors, F6). The cursor
   cycles through the seven colours that aren't the paper.
 - **Graphics blocks** ($80-$FF): the right Ctrl is the CoCo's CTRL key.
   CTRL+0 cycles the block colour (green, yellow, blue, red, white, cyan,
@@ -38,7 +38,7 @@ start the editor without a file and use File > Open.
   the empty block. On a Mac CTRL is either Control key (Preferences can leave
   the left one to macOS). The left Ctrl keeps the editor's shortcuts.
 - **40 and 80 columns**: black text on a background you choose (View >
-  Text / Background), a blinking underline cursor, and a character attribute
+  Text / Background, F5 / F6), a blinking underline cursor, and a character attribute
   for each character: the right Alt with 1-8 sets the text colour for what
   you type or the selection, with Shift the background, U underlines and F
   flashes, 0 clears them. The status bar shows the attribute.
