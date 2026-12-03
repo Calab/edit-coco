@@ -556,16 +556,6 @@ impl App {
             };
             parts.push((self.sys.machine.attr_name(a), t.highlight));
         }
-        // (Only a machine with control codes that show, such as the
-        // Commodores', has these.)
-        if self.sys.machine.code_effect(0).is_some() || self.sys.machine.is_control(0) {
-            if !self.config.show_codes {
-                parts.push(("Codes hidden".into(), t.highlight));
-            }
-            if !self.config.act_on_codes {
-                parts.push(("Codes don't act".into(), t.highlight));
-            }
-        }
         let m = &self.sys.machine;
         parts.push((m.name().into(), t.text));
         // The file's type: "Atari BASIC", "ATASCII"...
