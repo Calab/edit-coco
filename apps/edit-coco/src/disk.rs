@@ -131,7 +131,12 @@ impl DiskImages for CocoDisks {
     }
 
     fn open_side(&self, bytes: &[u8], side: u32) -> DiskResult<Box<dyn DiskVolume>> {
-        let image = DiskImage::from_bytes(bytes).map_err(error)?;
+        let mut image = DiskImage::from_bytes(bytes).map_err(error)?;
+        // A raw image doesn't say it has two sides: both are then read as
+        // sides, the front as well as the back.
+        if image.container() == Container::Raw && Volume::volumes(&image) == 2 {
+            image.set_sides(2).map_err(error)?;
+        }
         volume(Volume::open_side(image, side).map_err(error)?)
     }
 
@@ -189,7 +194,6 @@ impl DiskImages for CocoDisks {
 }
 
 struct CocoVolume(Volume);
-
 
 /// `GAMES/PACMAN` from `["GAMES", "PACMAN"]`.
 fn join(path: &[Vec<u8>]) -> Vec<u8> {

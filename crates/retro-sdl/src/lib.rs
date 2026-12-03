@@ -44,15 +44,15 @@ const UI_FONT_ADJUST: f32 = if cfg!(target_os = "macos") { -2.0 } else { 0.0 };
 /// smaller): tall enough for the tallest panel, the About box.
 const MIN_HEIGHT: u32 = 450;
 
-/// The window icon: the icon character at its own proportions, centred
-/// in a 64x64 square of the border colour, as the icon files in
-/// `assets/icons` are drawn.
+/// The window icon: the icon character's ink with a margin of paper,
+/// centred in a 64x64 square of the border colour, as the icon files in
+/// `assets/icons` are drawn (`fontgen icon`).
 fn window_icon(sys: &System, icon: u8) -> Option<sdl2::surface::Surface<'static>> {
     const SIZE: usize = 64;
+    const PAD: usize = 2;
     let glyph = sys.machine.glyph(icon);
     let rows = sys.machine.glyph_height();
-    let look = sys.machine.screen_look();
-    let (fg, bg, border) = match look {
+    let (fg, bg, border) = match sys.machine.screen_look() {
         Some([text, background, border]) => (text, background, border),
         None => (
             sys.palette.foreground,
@@ -60,6 +60,15 @@ fn window_icon(sys: &System, icon: u8) -> Option<sdl2::surface::Surface<'static>
             sys.palette.border,
         ),
     };
+    let ink = |r: usize, c: usize| glyph[r] & (0x80 >> c) != 0;
+    let used_rows: Vec<usize> = (0..rows).filter(|&r| (0..8).any(|c| ink(r, c))).collect();
+    let used_cols: Vec<usize> = (0..8).filter(|&c| (0..rows).any(|r| ink(r, c))).collect();
+    let (&r0, &r1) = (used_rows.first()?, used_rows.last()?);
+    let (&c0, &c1) = (used_cols.first()?, used_cols.last()?);
+    let (w, h) = (c1 - c0 + 1 + 2 * PAD, r1 - r0 + 1 + 2 * PAD);
+    let side = w.max(h);
+    let (cw, ch) = (SIZE * w / side, SIZE * h / side);
+    let (x0, y0) = ((SIZE - cw) / 2, (SIZE - ch) / 2);
     let mut surface = sdl2::surface::Surface::new(
         SIZE as u32,
         SIZE as u32,
@@ -67,20 +76,20 @@ fn window_icon(sys: &System, icon: u8) -> Option<sdl2::surface::Surface<'static>
     )
     .ok()?;
     let pitch = surface.pitch() as usize;
-    let cell_w = SIZE * 8 / rows;
-    let x0 = (SIZE - cell_w) / 2;
     surface.with_lock_mut(|px| {
         for y in 0..SIZE {
             for x in 0..SIZE {
-                let (r, g, b) = if x < x0 || x >= x0 + cell_w {
+                let (r, g, b) = if x < x0 || x >= x0 + cw || y < y0 || y >= y0 + ch {
                     border
                 } else {
-                    let gx = ((x - x0) * rows / SIZE).min(7);
-                    if glyph[y * rows / SIZE] & (0x80 >> gx) != 0 {
-                        fg
-                    } else {
-                        bg
-                    }
+                    let (gx, gy) = ((x - x0) * w / cw, (y - y0) * h / ch);
+                    let (c, r) = (gx as isize - PAD as isize, gy as isize - PAD as isize);
+                    let on = r >= 0
+                        && c >= 0
+                        && r as usize <= r1 - r0
+                        && c as usize <= c1 - c0
+                        && ink(r0 + r as usize, c0 + c as usize);
+                    if on { fg } else { bg }
                 };
                 px[y * pitch + x * 4..][..4].copy_from_slice(&[r, g, b, 255]);
             }

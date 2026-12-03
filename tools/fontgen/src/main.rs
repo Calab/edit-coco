@@ -259,9 +259,42 @@ fn write_sheet(bytes: &[u8], count: usize, path: &str) -> Result<(), String> {
 /// pixels stay square).
 const ICON_SIZES: [u32; 8] = [16, 32, 48, 64, 128, 256, 512, 1024];
 
-/// One glyph at its own proportions (8 pixels wide, as many rows as it has,
-/// so a 12-row VDG cell is taller than wide) as tall as a `size` x `size`
-/// square, centred, on a square of the border colour.
+/// The glyph's ink, cropped to its bounding box, with `PAD` pixels of
+/// paper around it: the cell the icon shows, as rows of pixels.
+const PAD: usize = 2;
+
+fn icon_cell(glyph: &[u8]) -> Vec<Vec<bool>> {
+    let ink = |r: usize, c: usize| glyph[r] & (0x80 >> c) != 0;
+    let rows: Vec<usize> = (0..glyph.len())
+        .filter(|&r| (0..8).any(|c| ink(r, c)))
+        .collect();
+    let cols: Vec<usize> = (0..8)
+        .filter(|&c| (0..glyph.len()).any(|r| ink(r, c)))
+        .collect();
+    let (Some(&r0), Some(&r1), Some(&c0), Some(&c1)) =
+        (rows.first(), rows.last(), cols.first(), cols.last())
+    else {
+        return vec![vec![false; 1 + 2 * PAD]; 1 + 2 * PAD];
+    };
+    let (w, h) = (c1 - c0 + 1 + 2 * PAD, r1 - r0 + 1 + 2 * PAD);
+    (0..h)
+        .map(|y| {
+            (0..w)
+                .map(|x| {
+                    let (r, c) = (y as isize - PAD as isize, x as isize - PAD as isize);
+                    r >= 0
+                        && c >= 0
+                        && r as usize <= r1 - r0
+                        && c as usize <= c1 - c0
+                        && ink(r0 + r as usize, c0 + c as usize)
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// One glyph (its ink and a margin of paper) as large as fits a `size` x
+/// `size` square, centred, on a square of the border colour.
 fn icon_png(
     glyph: &[u8],
     size: u32,
@@ -269,18 +302,24 @@ fn icon_png(
     fg: [u8; 3],
     border: [u8; 3],
 ) -> Result<Vec<u8>, String> {
-    let rows = glyph.len() as u32;
-    let cell_w = size * 8 / rows;
-    let x0 = (size - cell_w) / 2;
+    let cell = icon_cell(glyph);
+    let (h, w) = (cell.len() as u32, cell[0].len() as u32);
+    // Whole-number scale where there is room for one, else shrunk to fit.
+    let side = w.max(h);
+    let (cw, ch) = (size * w / side, size * h / side);
+    let (x0, y0) = ((size - cw) / 2, (size - ch) / 2);
     let mut img = Vec::with_capacity((size * size * 4) as usize);
     for y in 0..size {
         for x in 0..size {
-            let colour = if x < x0 || x >= x0 + cell_w {
+            let colour = if x < x0 || x >= x0 + cw || y < y0 || y >= y0 + ch {
                 &border
             } else {
-                let gx = ((x - x0) * rows / size).min(7);
-                let on = glyph[(y * rows / size) as usize] & (0x80 >> gx) != 0;
-                if on { &fg } else { &bg }
+                let (gx, gy) = ((x - x0) * w / cw, (y - y0) * h / ch);
+                if cell[gy as usize][gx as usize] {
+                    &fg
+                } else {
+                    &bg
+                }
             };
             img.extend_from_slice(colour);
             img.push(255);
@@ -304,7 +343,7 @@ fn hex_color(s: &str) -> Result<[u8; 3], String> {
 
 /// `icon <glyph-hex> <bg> <fg> <border> <out-prefix>`: the glyph (its
 /// rows as hex bytes, e.g. 00081422223E222200000000 for the CoCo's A)
-/// as `<prefix>-<size>.png` for each size, `<prefix>.ico` (16-256) and
+/// (cropped to its ink, with a margin) as `<prefix>-<size>.png` for each size, `<prefix>.ico` (16-256) and
 /// `<prefix>.icns` (16-1024).
 fn icon(args: &[String]) -> Result<(), String> {
     let hex = &args[0];
