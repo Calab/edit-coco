@@ -219,22 +219,11 @@ impl Machine for Coco {
     }
 
     fn options(&self) -> Vec<String> {
+        // What each item cycles, not what it is now (Preferences shows that).
         if !self.model.vdg {
-            return vec![
-                format!("Text: {}", palette::RGB8_FULL_NAMES[usize::from(self.text)]),
-                format!(
-                    "Background: {}",
-                    palette::RGB8_FULL_NAMES[usize::from(self.background)]
-                ),
-            ];
+            return vec!["Text Color".into(), "Background Color".into()];
         }
-        vec![
-            format!("Screen: {}", if self.orange { "Orange" } else { "Green" }),
-            format!(
-                "Colors: {}",
-                if self.inverted { "Inverted" } else { "Normal" }
-            ),
-        ]
+        vec!["Orange/Green Screen".into(), "Normal/Inverse Colors".into()]
     }
 
     fn option_choices(&self) -> Vec<(String, Vec<String>)> {

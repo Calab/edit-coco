@@ -30,6 +30,9 @@ use crate::dialog::{After, Dialog, Purpose};
 
 /// `name` with extension `ext`, in lower case if the old extension had
 /// lower-case letters (`prog.bas` -> `prog.lst`), else in capitals.
+/// The View menu's item for a machine with two character sets.
+const CHARSET_ITEM: &str = "Lowercase/Inverse";
+
 fn with_extension_like(name: &str, ext: &str) -> String {
     let path = Path::new(name);
     let old = path.extension().and_then(|e| e.to_str()).unwrap_or("");
@@ -314,11 +317,7 @@ impl App {
         sys.keyboard.set_charset(charset);
         // The View menu toggles the second character set, if any.
         let alt_charset_name = sys.machine.charsets().get(1).copied();
-        let alt_charset = sys
-            .machine
-            .charsets()
-            .get(1)
-            .map(|name| &*Box::leak(format!("&{name} Character Set").into_boxed_str()));
+        let alt_charset = alt_charset_name.map(|_| CHARSET_ITEM);
         let format = sys.machine.text_format();
         let editor = Editor::new(
             Document::new(),
@@ -2091,8 +2090,7 @@ impl App {
         let name = self.sys.machine.charsets().get(1).copied();
         if name != self.alt_charset_name {
             self.alt_charset_name = name;
-            self.alt_charset =
-                name.map(|n| &*Box::leak(format!("&{n} Character Set").into_boxed_str()));
+            self.alt_charset = name.map(|_| CHARSET_ITEM);
         }
         self.menus = menu::menus(
             self.alt_charset,
