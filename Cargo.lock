@@ -70,8 +70,8 @@ dependencies = [
 
 [[package]]
 name = "coco-disk"
-version = "0.1.0"
-source = "git+https://github.com/Calab/coco-disk?tag=v0.1.0#4e0a584bb28f79787b8c9726d28b6f6c82fc55b6"
+version = "0.2.0"
+source = "git+https://github.com/Calab/coco-disk?tag=v0.2.0#cd92d285c446376b542a894de27ee42112086fbd"
 
 [[package]]
 name = "core_maths"

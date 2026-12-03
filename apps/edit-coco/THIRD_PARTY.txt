@@ -10,7 +10,7 @@ Rust libraries:
   block2 0.6.2 - MIT
   bumpalo 3.20.4 - MIT OR Apache-2.0
   cfg-if 1.0.5 - MIT OR Apache-2.0
-  coco-disk 0.1.0 (https://github.com/Calab/coco-disk?tag=v0.1.0#4e0a584b) - MIT OR Apache-2.0
+  coco-disk 0.2.0 (https://github.com/Calab/coco-disk?tag=v0.2.0#cd92d285) - MIT OR Apache-2.0
   core_maths 0.1.1 - MIT
   dispatch2 0.3.1 - Zlib OR Apache-2.0 OR MIT
   equivalent 1.0.3 - Apache-2.0 OR MIT
