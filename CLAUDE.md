@@ -56,17 +56,24 @@ fmt / clippy / tests. Done so far (git log has each step):
 - Hex view: on narrow screens Tab switches offsets / characters.
 - PDF: cell backgrounds (`Cell::bg`) for attributes and graphics blocks.
 
+- Icons (`assets/icons`, from the 32-column `A`; command in the README),
+  introductions `samples/Intro-32.txt`, `Intro-40.scr`, `Intro-80.scr`
+  (made by `tools/make-intros.py`). Save As .SCR from text gives every
+  character the screen's default attribute; opening a .SCR turns that
+  default back into "no attribute".
+- Commodore/Atari leftovers removed from retro-sdl/retro-core wording; the
+  right Alt is the attribute key (`right_alt = attr|altgr`, Alt+Shift
+  only keeps Windows from taking it for the language hotkey).
+
 ## To do
-1. Icons (`assets/icons` doesn't exist yet; `tools/fontgen icon`), packaging
-   and CI check (CI can't build until coco-disk is released: the path
-   dependency points outside the repo). Screenshots for the README.
-2. Help text and intro for 40/80 columns (the intro is the 32-column one).
-3. Remaining Commodore wording in retro-sdl comments (Shift+C= code, the
-   `Key::Commodore` name, "cbm" in `right_alt = cbm` config value).
-4. An Export menu item for "text without attributes" (Save as text covers
-   it for now). The standard for word-processor attributes is Steve's to
-   research; `.SCR` is ours until then.
-5. XRoar check of the other BASIC corners, `.BIN` handling.
+1. coco-disk release (Steve decides; its CLAUDE.md says wait for cbm-disk
+   and atari-disk), then switch the path dependency to a git tag. CI can't
+   build until then. README screenshots (Steve).
+2. `retro_core::attrs` (colour/reverse control codes) is unused by the
+   CoCo; could go. Tests in config.rs and tabs.rs still use c64/atari names.
+3. An Export menu item for "text without attributes" (Save as text covers
+   it). Steve is looking for a word-processor attribute standard.
+4. XRoar check of other BASIC corners, `.BIN` handling.
 
 ## Working with Steve
 - Steve Norton: expert in 8-bit machines, new to Rust; explain cargo steps
