@@ -1,0 +1,11 @@
+/target
+*.swp
+.DS_Store
+/out
+rust commands.txt
+notes.txt
+/tmp
+# Other people's software, for testing only (private/samples).
+/fonts-dev
+/private
+/private/**

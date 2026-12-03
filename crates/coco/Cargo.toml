@@ -1,0 +1,10 @@
+[package]
+name = "coco"
+description = "CoCo support for Edit CoCo: character sets, video modes, keyboard"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+
+[dependencies]
+retro-core = { path = "../retro-core" }
+fontdue = "0.9.5"
