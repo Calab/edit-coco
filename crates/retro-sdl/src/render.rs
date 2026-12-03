@@ -155,7 +155,19 @@ impl Grid<'_, '_> {
                 8,
                 rows as u32,
             );
-            let dst = self.rect(col + i, row, 1);
+            let mut dst = self.rect(col + i, row, 1);
+            // A glyph taller than it is wide (the 32 column screen's 8 x 12)
+            // in a cell wider than that (a panel's square ones) keeps its
+            // proportions, centred, rather than being squashed.
+            let natural = (self.cell * 8 / rows as u32).max(1);
+            if dst.width() > natural {
+                dst = Rect::new(
+                    dst.x() + ((dst.width() - natural) / 2) as i32,
+                    dst.y(),
+                    natural,
+                    dst.height(),
+                );
+            }
             let _ = self.canvas.copy(self.atlas, src, dst);
         }
     }

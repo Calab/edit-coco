@@ -1541,9 +1541,15 @@ impl ImagePage {
                     ) + pad * 4;
                 }
                 if let Some(note) = note {
+                    // Wrapped to the room there is, so it stays in the window.
                     let tx = after;
-                    ui.font
-                        .draw(ui.canvas, tx, ny + (row_h - lh) / 2, &note, warning);
+                    let lines = wrap_words(ui.font, &note, rx - tx, 2);
+                    let total = row_h + pad * 3;
+                    let top = ny + (total - lines.len() as i32 * lh) / 2;
+                    for (i, line) in lines.iter().enumerate() {
+                        ui.font
+                            .draw(ui.canvas, tx, top + i as i32 * lh, line, warning);
+                    }
                 }
             }
 
@@ -1934,6 +1940,33 @@ fn name_code(vol: &Option<Box<dyn DiskVolume>>, code: u8) -> Option<u8> {
             _ => None,
         },
     }
+}
+
+/// `text` broken at spaces into lines no wider than `room` pixels (at most
+/// `max` of them: the last is cut short with "..." if the text won't fit).
+fn wrap_words(font: &mut UiFont, text: &str, room: i32, max: usize) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for word in text.split_whitespace() {
+        match lines.last_mut() {
+            Some(last) if font.measure(&format!("{last} {word}")) <= room => {
+                last.push(' ');
+                last.push_str(word);
+            }
+            _ => lines.push(word.to_string()),
+        }
+    }
+    if lines.len() > max {
+        lines.truncate(max);
+        if let Some(last) = lines.last_mut() {
+            last.push_str("...");
+        }
+    }
+    for line in &mut lines {
+        while line.chars().count() > 1 && font.measure(line) > room {
+            line.pop();
+        }
+    }
+    lines
 }
 
 /// `NAME.EXT` as its name and extension (without the dot).

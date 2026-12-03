@@ -82,6 +82,16 @@ pub fn crop8(g: &Glyph) -> Glyph {
     out
 }
 
+/// The same block in an 8-row cell (40 and 80 columns): four rows to each half.
+pub fn block8(pattern: u8) -> Glyph {
+    let b = block(pattern);
+    let mut g = [0u8; GLYPH_ROWS];
+    for (row, bits) in g.iter_mut().take(8).enumerate() {
+        *bits = if row < 4 { b[0] } else { b[GLYPH_ROWS - 1] };
+    }
+    g
+}
+
 /// A semigraphics block (code $80-$FF; only the low four bits, the
 /// pattern, matter here: the colour is drawn by the screen). Bit 0 is the
 /// lower right quarter of the cell, bit 1 the lower left, bit 2 the upper

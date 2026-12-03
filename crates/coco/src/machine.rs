@@ -80,6 +80,9 @@ impl Coco {
             0x20..=0x7E if self.model.vdg => set[usize::from(code)],
             0x20..=0x7E => font::crop8(&set[usize::from(code)]),
             0x80..=0xFF if self.model.vdg => font::block(code & 15),
+            // Not on the 40 and 80 column screens, but they show as blocks
+            // (the codes are in the text, and in the Find box).
+            0x80..=0xFF => font::block8(code & 15),
             _ => blank,
         }
     }
@@ -159,8 +162,7 @@ impl Machine for Coco {
 
     /// Graphics blocks draw in the colour in their code, on black.
     fn cell_colors(&self, code: u8) -> Option<(palette::Rgb, palette::Rgb)> {
-        (self.model.vdg && code >= 0x80)
-            .then(|| (palette::VDG[usize::from(code >> 4) & 7], (0, 0, 0)))
+        (code >= 0x80).then(|| (palette::VDG[usize::from(code >> 4) & 7], (0, 0, 0)))
     }
 
     /// 40 and 80 columns: the screen's text on its background.
@@ -323,7 +325,11 @@ mod tests {
         assert!(m.narrow_pixels());
         assert_eq!(m.glyph_height(), 8);
         assert_eq!(m.options().len(), 2);
-        assert_eq!(m.cell_colors(0xFF), None);
+        // Blocks typed in the 32 column screen still show here.
+        assert_eq!(m.cell_colors(0xFF).unwrap().0, palette::VDG[7]);
+        assert_eq!(m.glyph(0xFF)[..8], [0xFF; 8]);
+        assert_eq!(m.glyph(0x81)[0], 0);
+        assert_eq!(m.glyph(0x81)[7], 0x0F);
         // Black on green until changed.
         assert_eq!(
             m.screen_look().unwrap()[..2],
