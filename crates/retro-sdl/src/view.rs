@@ -255,7 +255,7 @@ impl App {
         };
         let end = line.len().min(scroll + cols);
         if scroll < end {
-            grid.codes(0, 0, &line[scroll..end], c.text);
+            grid.machine_codes(0, 0, &line[scroll..end], c.text);
         }
         if let Some((a, b)) = e.selection() {
             let (s0, s1) = (a.col.max(scroll), b.col.min(scroll + cols));

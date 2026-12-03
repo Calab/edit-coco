@@ -1609,7 +1609,7 @@ impl ImagePage {
                 origin_x: x,
                 origin_y: y,
             };
-            grid.codes(0, 0, &codes, fg);
+            grid.machine_codes(0, 0, &codes, fg);
         }
         if let Some((lcell, clip, lines)) = listing_draw {
             canvas.set_clip_rect(clip);
@@ -1811,7 +1811,7 @@ impl ImagePage {
                 origin_x: x,
                 origin_y: y,
             };
-            grid.codes(0, 0, &codes, fg);
+            grid.machine_codes(0, 0, &codes, fg);
         }
     }
 }

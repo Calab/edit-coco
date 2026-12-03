@@ -3094,6 +3094,16 @@ impl App {
                 self.test_image_type(text);
                 continue;
             }
+            if let Some(text) = k.strip_prefix("name:") {
+                let codes: Vec<u8> = text
+                    .chars()
+                    .filter_map(|c| self.sys.machine.code_for_char(c))
+                    .collect();
+                if let Some(p) = &mut self.image_page {
+                    p.set_name(&codes);
+                }
+                continue;
+            }
             let (shift, name) = match k.strip_prefix("shift+") {
                 Some(n) => (true, n),
                 None => (false, k),

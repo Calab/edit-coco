@@ -55,10 +55,23 @@ pub fn rgb((r, g, b): (u8, u8, u8)) -> Color {
 /// The height of the atlas's third grid: 16 rows of 8-pixel glyphs.
 const PANEL_HEIGHT: usize = 16 * 8;
 
+type BlockColors = [Option<(Color, Color)>; 256];
+
+thread_local! {
+    /// Each code's own colours (ink, paper) on the current machine: the
+    /// CoCo's graphics blocks. Set whenever the atlas is built.
+    static BLOCK_COLORS: std::cell::Cell<BlockColors> = const { std::cell::Cell::new([None; 256]) };
+}
+
 pub fn build_atlas<'a>(
     creator: &'a TextureCreator<WindowContext>,
     machine: &dyn Machine,
 ) -> Result<Texture<'a>, String> {
+    let mut colors: BlockColors = [None; 256];
+    for code in 0..=255u8 {
+        colors[usize::from(code)] = machine.cell_colors(code).map(|(i, p)| (rgb(i), rgb(p)));
+    }
+    BLOCK_COLORS.with(|c| c.set(colors));
     let rows = machine.glyph_height();
     // Then a third grid of 8-row glyphs, the machine's panel characters
     // (see [`Machine::panel_glyph`]).
@@ -161,6 +174,22 @@ impl Grid<'_, '_> {
     /// Draw codes starting at (col, row) in `fg` (background untouched).
     pub fn codes(&mut self, col: usize, row: usize, codes: &[u8], fg: Color) {
         self.codes_in(col, row, codes, fg, false);
+    }
+
+    /// Draw codes in `fg`, except those that have colours of their own on
+    /// this machine (the CoCo's graphics blocks), which are drawn in
+    /// those on their own paper. For the panels' text boxes.
+    pub fn machine_codes(&mut self, col: usize, row: usize, codes: &[u8], fg: Color) {
+        let colors = BLOCK_COLORS.with(std::cell::Cell::get);
+        for (i, &code) in codes.iter().enumerate() {
+            match colors[usize::from(code)] {
+                Some((ink, paper)) => {
+                    self.fill(col + i, row, 1, paper);
+                    self.codes(col + i, row, &[code], ink);
+                }
+                None => self.codes(col + i, row, &[code], fg),
+            }
+        }
     }
 
     /// The same, from the machine's other character set if `other`.
