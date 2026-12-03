@@ -730,6 +730,16 @@ impl App {
              Ctrl+ + / -  Zoom in / out\n\
              Ctrl+,  Preferences\n"
         };
+        // F5 and F6 are the machine's screen choices, F7 its second
+        // character set, as the View menu has them.
+        let machine = &self.sys.machine;
+        let mut machine_keys = String::new();
+        for (n, label) in machine.options().iter().take(2).enumerate() {
+            machine_keys += &format!("F{}  {label}\n", n + 5);
+        }
+        if machine.charsets().len() > 1 {
+            machine_keys += "F7  Lowercase / inverse letters\n";
+        }
         let mut s = format!(
             "{} - KEYBOARD\n\
              \n\
@@ -740,10 +750,7 @@ impl App {
              F2  Save\n\
              F3 / Shift+F3  Find next / previous\n\
              F4  The system's own width / window width\n\
-             F5 / F6  The machine's screen choices: green or orange and\n\
-             \x20        normal or inverted (32 columns); text and\n\
-             \x20        background colour (40 and 80)\n\
-             F7  Lower case / inverse letters (32 columns)\n\
+             {machine_keys}\
              F8  Editor Hex view (Esc or F8 closes; Print prints it)\n\
              F9  Preferences\n\
              F10  Menus\n\

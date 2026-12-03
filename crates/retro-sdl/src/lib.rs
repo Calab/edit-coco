@@ -318,6 +318,13 @@ pub fn run(spec: AppSpec, file: Option<PathBuf>) -> Result<(), String> {
     {
         app.open_menu(m);
     }
+    // RETRO_EDITOR_SCROLL = lines to scroll the help overlay down.
+    if let Some(n) = std::env::var("RETRO_EDITOR_SCROLL")
+        .ok()
+        .and_then(|n| n.parse().ok())
+    {
+        app.overlay_top = n;
+    }
     // RETRO_EDITOR_HELP = help | filetypes | licensing | about | prefs | print | reopen | export
     app.overlay = match std::env::var("RETRO_EDITOR_HELP").as_deref() {
         Ok("licensing") => app::Overlay::Licensing,
