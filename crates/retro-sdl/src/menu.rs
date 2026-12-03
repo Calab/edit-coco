@@ -52,6 +52,8 @@ pub enum Command {
     Fonts,
     Preferences,
     ToggleCharset,
+    /// Cycle the machine's `n`th own option (View menu).
+    MachineOption(u8),
     KeyHelp,
     Introduction,
     /// Copy the sample files to a folder the user picks.
@@ -131,6 +133,7 @@ pub fn menus(
     images: bool,
     systems: &[(&'static str, &'static str)],
     columns: usize,
+    options: &[String],
 ) -> Vec<Menu> {
     use Command::*;
     let mut m = vec![
@@ -173,15 +176,21 @@ pub fn menus(
                     },
                     item("&Line Numbers", "", ToggleLineNumbers),
                     SEP,
-                    item("Show &Codes", "F5", ToggleShowCodes),
-                    item("&Highlight Codes", "Shift+F5", ToggleHighlightCodes),
-                    item("Act on Co&des", "F6", ToggleActOnCodes),
-                    SEP,
                     item("Fo&nts...", "", Fonts),
                 ];
                 // The machine's second character set, if it has one.
                 if let Some(label) = alt_charset {
                     v.push(item(label, "F7", ToggleCharset));
+                }
+                // The machine's own choices (the CoCo's screen colour).
+                if !options.is_empty() {
+                    v.push(SEP);
+                    for (n, label) in options.iter().enumerate() {
+                        v.push(Item {
+                            label: std::borrow::Cow::Owned(label.clone()),
+                            ..item("", "", MachineOption(n as u8))
+                        });
+                    }
                 }
                 v.extend([SEP, item("He&x View", "F8", ToggleHex)]);
                 v

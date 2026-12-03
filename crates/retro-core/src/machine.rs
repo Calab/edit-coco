@@ -69,6 +69,21 @@ pub enum CodeEffect {
 pub const GLYPH_ROWS: usize = 12;
 pub type Glyph = [u8; GLYPH_ROWS];
 
+/// A colour as red, green and blue.
+pub type Rgb = (u8, u8, u8);
+
+/// How the text cursor looks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CursorStyle {
+    /// A flashing block with the character under it inverted.
+    Block,
+    /// A block that always shows and changes through these colours (the
+    /// CoCo's 32-column cursor), with the character still readable.
+    Cycle(Vec<(u8, u8, u8)>),
+    /// A flashing underline, the character left as it is.
+    Underline,
+}
+
 pub trait Machine {
     /// Short display name, e.g. "Atari 8-bit".
     fn name(&self) -> &'static str;
@@ -133,8 +148,13 @@ pub trait Machine {
     /// The colours a character code is always drawn in, as (ink, paper),
     /// if it brings its own (the CoCo's colour graphics blocks). `None`:
     /// the screen's text colour on the screen's background.
-    fn cell_colors(&self, _code: u8) -> Option<((u8, u8, u8), (u8, u8, u8))> {
+    fn cell_colors(&self, _code: u8) -> Option<(Rgb, Rgb)> {
         None
+    }
+
+    /// What the cursor looks like.
+    fn cursor_style(&self) -> CursorStyle {
+        CursorStyle::Block
     }
 
     /// The machine's own choices about how the screen looks (the CoCo's

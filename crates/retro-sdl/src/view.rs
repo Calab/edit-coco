@@ -7,11 +7,12 @@ use sdl2::rect::Rect;
 use sdl2::render::{Canvas, Texture};
 use sdl2::video::Window;
 
-use crate::app::{App, Frame, Overlay};
+use crate::app::{App, CURSOR_CYCLE_MS, Frame, Overlay};
 use crate::find_page;
 use crate::menu::{self, THEME};
 use crate::render::Grid;
 use crate::ui_font::UiFont;
+use retro_core::machine::CursorStyle;
 
 impl App {
     pub fn draw<'t>(
@@ -417,6 +418,13 @@ impl App {
                     if look.flash && !flash_on {
                         continue;
                     }
+                    // Characters with colours of their own (the CoCo's
+                    // graphics blocks).
+                    if let Some((blk, paper)) = machine.cell_colors(code) {
+                        grid.fill(x, screen, 1, crate::render::rgb(paper));
+                        grid.codes(x, screen, &[code], crate::render::rgb(blk));
+                        continue;
+                    }
                     let other = look.charset.is_some_and(|s| s != current_set);
                     let (glyph_ink, line_ink) = if look.reverse {
                         grid.fill(x, screen, 1, ink);
@@ -437,9 +445,9 @@ impl App {
             row += rows;
         }
 
-        // Cursor: the character under it in inverse colours, in the colour
-        // typing there gives (inverse of the selection's colours on a
-        // selected character, so the selection still shows there).
+        // Cursor: by default the character under it in inverse colours, in
+        // the colour typing there gives (inverse of the selection's colours
+        // on a selected character, so the selection still shows there).
         let (fg, bg) = if sel.is_some_and(|(a, b)| a <= cur && cur < b) {
             (sel_fg, sel_bg)
         } else {
@@ -449,13 +457,35 @@ impl App {
         if self.cursor_visible() && crow >= self.editor.top && crow < self.editor.top + layout.rows
         {
             let screen = crow - self.editor.top;
+            let col = layout.left_margin + cx;
             let code = doc
                 .line(cur.line)
                 .get(cur.col)
                 .copied()
                 .unwrap_or(self.sys.machine.space());
-            grid.fill(layout.left_margin + cx, screen, 1, fg);
-            grid.codes(layout.left_margin + cx, screen, &[code], bg);
+            match machine.cursor_style() {
+                CursorStyle::Block => {
+                    grid.fill(col, screen, 1, fg);
+                    grid.codes(col, screen, &[code], bg);
+                }
+                // A block that changes colour, with the character on it
+                // in black or white, whichever shows.
+                CursorStyle::Cycle(colours) if !colours.is_empty() => {
+                    let step = self.flash_start.elapsed().as_millis() as u64 / CURSOR_CYCLE_MS;
+                    let (r, g, b) = colours[step as usize % colours.len()];
+                    let light = u32::from(r) * 3 + u32::from(g) * 6 + u32::from(b) > 1280;
+                    let ink = if light {
+                        Color::RGB(0, 0, 0)
+                    } else {
+                        Color::RGB(255, 255, 255)
+                    };
+                    grid.fill(col, screen, 1, Color::RGB(r, g, b));
+                    grid.codes(col, screen, &[code], ink);
+                }
+                CursorStyle::Cycle(_) => {}
+                // A flashing underline: the character is already drawn.
+                CursorStyle::Underline => grid.underline(col, screen, fg),
+            }
         }
     }
 

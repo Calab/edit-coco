@@ -118,8 +118,14 @@ mod tests {
     #[test]
     fn typing_is_ascii() {
         let mut k = CocoKeyboard::new(&COCO_32);
-        assert_eq!(k.handle(KeyInput::plain(Char('a'))), EditAction::Insert(b'a'));
-        assert_eq!(k.handle(KeyInput::plain(Char('~'))), EditAction::Insert(b'~'));
+        assert_eq!(
+            k.handle(KeyInput::plain(Char('a'))),
+            EditAction::Insert(b'a')
+        );
+        assert_eq!(
+            k.handle(KeyInput::plain(Char('~'))),
+            EditAction::Insert(b'~')
+        );
         assert_eq!(k.handle(KeyInput::plain(Char('é'))), EditAction::None);
         assert_eq!(k.handle(KeyInput::plain(Enter)), EditAction::NewLine);
     }
@@ -148,7 +154,10 @@ mod tests {
     #[test]
     fn the_sixteen_keys_make_sixteen_blocks() {
         let mut k = CocoKeyboard::new(&COCO_32);
-        let codes: Vec<EditAction> = BLOCK_KEYS.iter().map(|&c| ctrl(&mut k, Control(c))).collect();
+        let codes: Vec<EditAction> = BLOCK_KEYS
+            .iter()
+            .map(|&c| ctrl(&mut k, Control(c)))
+            .collect();
         for (n, a) in codes.iter().enumerate() {
             assert_eq!(*a, EditAction::Insert(0x80 + n as u8));
         }

@@ -20,7 +20,13 @@ pub fn placeholder() -> Set {
         *row = 0x42;
     }
     (0..128u8)
-        .map(|c| if (0x21..0x7F).contains(&c) { boxed } else { [0; GLYPH_ROWS] })
+        .map(|c| {
+            if (0x21..0x7F).contains(&c) {
+                boxed
+            } else {
+                [0; GLYPH_ROWS]
+            }
+        })
         .collect()
 }
 
@@ -116,10 +122,7 @@ mod tests {
         let set = set_from_outline(WITH_T).unwrap();
         let a = set[b'A' as usize];
         // Rows 1-7 of the 12-row cell, the character in columns 2-6.
-        assert_eq!(
-            a,
-            [0, 0x08, 0x14, 0x22, 0x22, 0x3E, 0x22, 0x22, 0, 0, 0, 0]
-        );
+        assert_eq!(a, [0, 0x08, 0x14, 0x22, 0x22, 0x3E, 0x22, 0x22, 0, 0, 0, 0]);
         assert_eq!(set[b' ' as usize], [0; 12]);
         // The underscore is a line on row 7; a lower case g has a tail.
         assert_ne!(set[b'g' as usize][9], 0);

@@ -31,6 +31,8 @@ pub struct SystemConfig {
     pub fonts: [String; 2],
     pub font_builtin: [bool; 2],
     pub line_warning: usize,
+    /// The machine's own options (see `Machine::options`), by number.
+    pub options: Vec<u8>,
 }
 
 impl Default for SystemConfig {
@@ -43,6 +45,7 @@ impl Default for SystemConfig {
             fonts: Default::default(),
             font_builtin: [true, true],
             line_warning: DEFAULT_LINE_WARNING,
+            options: Vec::new(),
         }
     }
 }
@@ -74,6 +77,12 @@ impl SystemConfig {
                     self.charset = n.min(15);
                 }
             }
+            "options" => {
+                self.options = v
+                    .split(',')
+                    .filter_map(|n| n.trim().parse::<u8>().ok())
+                    .collect();
+            }
             "text_color" => self.text_color = parse_color(v),
             "background_color" => self.background_color = parse_color(v),
             "border_color" => self.border_color = parse_color(v),
@@ -92,6 +101,8 @@ impl SystemConfig {
              line_warning = {}\n\
              # charset: 0 = Graphics, 1 = Mixed case\n\
              charset = {}\n\
+             # The machine's own choices (e.g. CoCo screen colour), as numbers\n\
+             options = {}\n\
              # Colours as number,0 (empty = the machine's default)\n\
              text_color = {}\n\
              background_color = {}\n\
@@ -102,6 +113,11 @@ impl SystemConfig {
             on_off(self.font_builtin[1]),
             self.line_warning,
             self.charset,
+            self.options
+                .iter()
+                .map(u8::to_string)
+                .collect::<Vec<_>>()
+                .join(","),
             color_text(self.text_color),
             color_text(self.background_color),
             color_text(self.border_color),
@@ -131,6 +147,8 @@ pub struct Config {
     pub line_warning: usize,
     /// Character set index (0 = the machine's standard set).
     pub charset: usize,
+    /// The machine's own options, by number (`Machine::option_values`).
+    pub options: Vec<u8>,
     pub dir_mode: DirMode,
     /// The fixed starting folder (`DirMode::Fixed`).
     pub default_dir: String,
@@ -214,6 +232,7 @@ impl Default for Config {
             line_warning_on: true,
             line_warning: DEFAULT_LINE_WARNING,
             charset: 0,
+            options: Vec::new(),
             dir_mode: DirMode::Last,
             default_dir: String::new(),
             last_dir: String::new(),
@@ -222,7 +241,7 @@ impl Default for Config {
             background_color: None,
             border_color: None,
             line_numbers: false,
-            show_codes: true,
+            show_codes: false,
             act_on_codes: true,
             highlight_codes: false,
             fonts: Default::default(),
@@ -488,6 +507,7 @@ impl Config {
             background_color: self.background_color,
             border_color: self.border_color,
             charset: self.charset,
+            options: self.options.clone(),
             fonts: self.fonts.clone(),
             font_builtin: self.font_builtin,
             line_warning: self.line_warning,
@@ -517,6 +537,7 @@ impl Config {
         self.background_color = sc.background_color;
         self.border_color = sc.border_color;
         self.charset = sc.charset;
+        self.options = sc.options;
         self.fonts = sc.fonts;
         self.font_builtin = sc.font_builtin;
         self.line_warning = sc.line_warning;
@@ -555,6 +576,7 @@ impl Config {
             line_warning_on,
             line_warning: _,
             charset: _,
+            options: _,
             dir_mode,
             default_dir,
             last_dir,
@@ -674,6 +696,7 @@ mod tests {
             line_warning_on: false,
             line_warning: 80,
             charset: 1,
+            options: vec![1, 0],
             dir_mode: DirMode::Fixed,
             default_dir: "/home/me/atari files".into(),
             last_dir: "C:\\Atari".into(),

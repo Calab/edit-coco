@@ -621,7 +621,8 @@ mod tests {
 
     #[test]
     fn glyphs_become_rectangles() {
-        let p = String::from_utf8(glyph_proc(&[0x81, 0, 0, 0, 0, 0, 0, 0xFF, 0, 0, 0, 0], 8)).unwrap();
+        let p =
+            String::from_utf8(glyph_proc(&[0x81, 0, 0, 0, 0, 0, 0, 0xFF, 0, 0, 0, 0], 8)).unwrap();
         assert_eq!(p.matches(" re").count(), 3);
     }
 }

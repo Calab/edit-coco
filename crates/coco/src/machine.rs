@@ -7,6 +7,7 @@
 //! 4-6, the pattern in bits 0-3). Codes below $20 and $7F are controls,
 //! shown blank.
 
+use retro_core::machine::CursorStyle;
 use retro_core::machine::{GLYPH_ROWS, Glyph};
 use retro_core::{FileFormat, Machine};
 
@@ -52,14 +53,21 @@ impl Coco {
 
     /// Use an outline font (the HotCoCo layout) as built-in set `charset`.
     pub fn set_builtin_outline(&mut self, charset: usize, file: &[u8]) -> Result<(), String> {
-        let slot = self.builtin.get_mut(charset).ok_or("no such character set")?;
+        let slot = self
+            .builtin
+            .get_mut(charset)
+            .ok_or("no such character set")?;
         *slot = font::set_from_outline(file)?;
         Ok(())
     }
 
     fn glyph_in(&self, charset: usize, code: u8) -> Glyph {
         // 40 and 80 columns always use the lower case set.
-        let i = if self.model.vdg { charset.min(INVERSE) } else { 0 };
+        let i = if self.model.vdg {
+            charset.min(INVERSE)
+        } else {
+            0
+        };
         let set = self.fonts[i].as_ref().unwrap_or(&self.builtin[i]);
         let blank = [0; GLYPH_ROWS];
         match code {
@@ -107,7 +115,11 @@ impl Machine for Coco {
     }
 
     fn set_charset(&mut self, index: usize) {
-        self.charset = if self.model.vdg { index.min(INVERSE) } else { 0 };
+        self.charset = if self.model.vdg {
+            index.min(INVERSE)
+        } else {
+            0
+        };
     }
 
     fn space(&self) -> u8 {
@@ -132,7 +144,11 @@ impl Machine for Coco {
 
     /// Letters as typed, so a name typed in either case reads as typed.
     fn ascii_code(&self, c: char) -> u8 {
-        if (' '..='~').contains(&c) { c as u8 } else { b'?' }
+        if (' '..='~').contains(&c) {
+            c as u8
+        } else {
+            b'?'
+        }
     }
 
     /// Graphics blocks draw in the colour in their code, on black.
@@ -141,13 +157,31 @@ impl Machine for Coco {
             .then(|| (palette::VDG[usize::from(code >> 4) & 7], (0, 0, 0)))
     }
 
+    /// 32 columns: a block that changes through the seven colours that
+    /// aren't the paper; 40 and 80: a flashing underline.
+    fn cursor_style(&self) -> CursorStyle {
+        if !self.model.vdg {
+            return CursorStyle::Underline;
+        }
+        let paper = if self.orange { 7 } else { 0 };
+        CursorStyle::Cycle(
+            (0..8)
+                .filter(|&n| n != paper)
+                .map(|n| palette::VDG[n])
+                .collect(),
+        )
+    }
+
     fn options(&self) -> Vec<String> {
         if !self.model.vdg {
             return Vec::new();
         }
         vec![
             format!("Screen: {}", if self.orange { "Orange" } else { "Green" }),
-            format!("Colors: {}", if self.inverted { "Inverted" } else { "Normal" }),
+            format!(
+                "Colors: {}",
+                if self.inverted { "Inverted" } else { "Normal" }
+            ),
         ]
     }
 

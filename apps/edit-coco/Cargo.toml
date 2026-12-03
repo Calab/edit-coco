@@ -1,6 +1,6 @@
 [package]
 name = "edit-coco"
-description = "A text and BASIC editor for Commodore computer files"
+description = "A text and BASIC editor for TRS-80 Color Computer files"
 authors.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,9 +9,6 @@ version.workspace = true
 
 [dependencies]
 coco = { path = "../../crates/coco" }
-# Disk images (D64/D71/D81) and CBM DOS, for the Image Manager. Cargo.lock
-# pins the tag; change it when cbm-disk is released again.
-cbm-disk = { git = "https://github.com/Calab/cbm-disk", tag = "v1.0.0" }
 retro-core = { path = "../../crates/retro-core" }
 retro-sdl = { path = "../../crates/retro-sdl" }
 

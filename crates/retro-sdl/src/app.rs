@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use retro_core::attrs;
+use retro_core::machine::CursorStyle;
 use retro_core::{
     Document, EditAction, Editor, FileFormat, Key, KeyInput, Layout, Mods, Pos, WrapMode,
     clipboard, format,
@@ -277,7 +278,7 @@ pub struct App {
     pub charset_changed: bool,
     /// When the flashing cursor last started its "on" half: at each key
     /// press, typed text or click (not mouse movement).
-    flash_start: Instant,
+    pub(crate) flash_start: Instant,
 }
 
 impl App {
@@ -298,6 +299,7 @@ impl App {
         }
         let charset = config.charset.min(sys.machine.charsets().len() - 1);
         sys.machine.set_charset(charset);
+        sys.machine.set_option_values(&config.options);
         sys.keyboard.set_charset(charset);
         // The View menu toggles the second character set, if any.
         let alt_charset = sys
@@ -317,6 +319,7 @@ impl App {
             spec.disks.is_some(),
             &system_list,
             sys.machine.screen_columns(),
+            &sys.machine.options(),
         );
         let config_initial = config.clone();
         let field = Editor::new(
@@ -451,6 +454,11 @@ impl App {
             selection_text: rgb(pal.selection_text),
             codes: rgb(pal.codes),
         };
+        if let Some([text, back, border]) = self.sys.machine.screen_look() {
+            c.text = rgb(text);
+            c.background = rgb(back);
+            c.border = rgb(border);
+        }
         if let (Some(m), Some([text, back, border])) = (self.sys.colors, self.color_choice()) {
             let look = |(h, l): (u8, u8)| rgb((m.rgb)(h, l));
             c.text = look(text);
@@ -470,17 +478,22 @@ impl App {
     /// it.
     pub fn next_wakeup(&self) -> Option<Duration> {
         let now = Instant::now();
-        // The cursor always flashes, as on every Commodore machine.
+        // The cursor changes colour (the CoCo's 32 columns) or flashes.
         let ms = now.duration_since(self.flash_start).as_millis() as u64;
-        Some(Duration::from_millis(
-            CURSOR_FLASH_MS - ms % CURSOR_FLASH_MS,
-        ))
+        let step = if matches!(self.sys.machine.cursor_style(), CursorStyle::Cycle(_)) {
+            CURSOR_CYCLE_MS
+        } else {
+            CURSOR_FLASH_MS
+        };
+        Some(Duration::from_millis(step - ms % step))
     }
 
     /// Whether the cursor shows now: in the first half of each flash.
     /// Each key press starts it on.
     pub fn cursor_visible(&self) -> bool {
-        (self.flash_start.elapsed().as_millis() as u64 / CURSOR_FLASH_MS).is_multiple_of(2)
+        // A colour-changing cursor is always there.
+        matches!(self.sys.machine.cursor_style(), CursorStyle::Cycle(_))
+            || (self.flash_start.elapsed().as_millis() as u64 / CURSOR_FLASH_MS).is_multiple_of(2)
     }
 
     pub fn set_ui_metrics(&mut self, line_height: i32) {
@@ -1966,6 +1979,7 @@ impl App {
             self.spec.disks.is_some(),
             &self.system_list,
             self.sys.machine.screen_columns(),
+            &self.sys.machine.options(),
         );
     }
 
@@ -2122,6 +2136,7 @@ impl App {
             self.config.line_warning = self.sys.line_warning;
         }
         self.load_fonts();
+        self.sys.machine.set_option_values(&self.config.options);
         self.set_charset(self.config.charset);
         self.editor.tabs = self.sys.machine.default_tab_stops();
         // The document is now in the new system's format of the same name
@@ -3823,6 +3838,7 @@ impl App {
                     | ZoomIn
                     | ZoomOut
                     | ToggleCharset
+                    | MachineOption(_)
                     | Copy
                     | ToggleWrap
                     | SelectSystem(_)
@@ -3975,6 +3991,11 @@ impl App {
                 self.set_charset(self.sys.machine.charset() + 1);
                 let m = &self.sys.machine;
                 self.message = Some(format!("{} character set", m.charsets()[m.charset()]));
+            }
+            MachineOption(n) => {
+                self.sys.machine.cycle_option(usize::from(n));
+                self.config.options = self.sys.machine.option_values();
+                self.rebuild_menus();
             }
             Preferences => self.open_prefs(Field::Wrap),
             KeyHelp => {
@@ -5023,6 +5044,10 @@ fn file_label(path: &str) -> String {
 
 /// How long a flashing cursor stays on, then off.
 const CURSOR_FLASH_MS: u64 = 500;
+
+/// How long the CoCo's 32-column cursor stays one colour: about 8.7 changes
+/// a second.
+pub(crate) const CURSOR_CYCLE_MS: u64 = 115;
 
 /// The longest Find or Replace text.
 const FIELD_MAX: usize = 120;
