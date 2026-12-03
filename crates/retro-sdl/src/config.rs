@@ -408,7 +408,7 @@ impl Config {
     pub fn to_text(&self) -> String {
         format!(
             "# Retro editor settings\n\
-             # The right Alt key: cbm (the C= key) | altgr (types characters)\n\
+             # The right Alt key: cbm (sets attributes) | altgr (types characters)\n\
              right_alt = {}\n\
              # Mac only: the left Control key is also a CTRL key (on | off)\n\
              left_control = {}\n\

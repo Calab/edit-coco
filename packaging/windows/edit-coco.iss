@@ -1,7 +1,7 @@
 ; Inno Setup script for the Windows installer. The workflow runs:
 ;   iscc /DAppVersion=1.4.0 /DStageDir=<folder> /DAppURL=<url> edit-coco.iss
 ; StageDir holds edit-coco.exe, the documents, the fonts and samples folders and
-; assets\fonts\Pet-Me (the same layout as the .zip package).
+; assets\fonts\hotcoco (the same layout as the .zip package).
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -50,8 +50,8 @@ Source: "{#StageDir}\edit-coco.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\THIRD_PARTY.txt"; DestDir: "{app}"; Flags: ignoreversion
-; The fonts' licences, and the Pet Me fonts the characters are drawn from
-; (the program looks in assets\fonts\Pet-Me beside itself).
+; The fonts' licences, and the HotCoCo fonts the characters are drawn from
+; (the program looks in assets\fonts\hotcoco beside itself).
 Source: "{#StageDir}\fonts\*"; DestDir: "{app}\fonts"; Flags: ignoreversion recursesubdirs
 Source: "{#StageDir}\assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs
 ; Example files for the user to open.

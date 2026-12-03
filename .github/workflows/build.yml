@@ -74,10 +74,10 @@ jobs:
           mkdir -p "$dir/fonts"
           cp LICENSE README.md apps/edit-coco/THIRD_PARTY.txt "$dir/"
           cp assets/fonts/ui/OFL.txt "$dir/fonts/Noto Sans OFL.txt"
-          # The Pet Me fonts the characters are drawn from, with their licence.
-          cp assets/fonts/Pet-Me/FreeLicense.txt "$dir/fonts/Pet Me FreeLicense.txt"
+          # The HotCoCo fonts the characters are drawn from, with their licence.
+          cp assets/fonts/hotcoco/FreeLicense.txt "$dir/fonts/HotCoCo FreeLicense.txt"
           mkdir -p "$dir/assets/fonts"
-          cp -r assets/fonts/Pet-Me "$dir/assets/fonts/"
+          cp -r assets/fonts/hotcoco "$dir/assets/fonts/"
           # Example files, for the user to open.
           cp -r samples "$dir/"
           case "${{ runner.os }}" in
@@ -113,7 +113,7 @@ jobs:
               cp target/release/edit-coco "$app/MacOS/"
               cp assets/icons/edit-coco.icns "$app/Resources/"
               mkdir -p "$app/Resources/assets/fonts"
-              cp -r assets/fonts/Pet-Me "$app/Resources/assets/fonts/"
+              cp -r assets/fonts/hotcoco "$app/Resources/assets/fonts/"
               cp -r samples "$app/Resources/"
               rm -rf "$dir/assets"
               sed -e "s/MACOS_MIN/$MACOSX_DEPLOYMENT_TARGET/g" -e "s/VERSION/$version/g" \

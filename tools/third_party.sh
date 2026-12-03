@@ -9,9 +9,8 @@ out=apps/edit-coco/THIRD_PARTY.txt
     echo "SDL2 (the C library, built in by the sdl2 crate) - Zlib"
     echo "  Copyright (C) 1997-2025 Sam Lantinga"
     echo
-    echo "Pet Me fonts (the characters; files in assets/fonts/Pet-Me, not part of"
-    echo "the program) - Kreative Software Relay Fonts Free Use License 1.2f"
-    echo "  Copyright (C) Kreative Software"
+    echo "HotCoCo fonts (the characters; files in assets/fonts/hotcoco, not part of"
+    echo "the program) - see FreeLicense.txt there (Kreative Software Relay Fonts Free Use License 1.2f)"
     echo
     echo "Rust libraries:"
     cargo tree -p edit-coco -e normal --prefix none --format "{p}|{l}" --target all |

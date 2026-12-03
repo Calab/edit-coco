@@ -23,23 +23,24 @@
     <string>MACOS_MIN</string>
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
-    <!-- Finder's Open With: the Commodore file types, and any other file
-         (Commodore files often have no extension). "Alternate": never the
+    <!-- Finder's Open With: the CoCo file types, and any other file
+         (CoCo files often have no extension). "Alternate": never the
          default app unless the user chooses it. -->
     <key>CFBundleDocumentTypes</key>
     <array>
         <dict>
             <key>CFBundleTypeName</key>
-            <string>Commodore file</string>
+            <string>CoCo file</string>
             <key>CFBundleTypeRole</key>
             <string>Editor</string>
             <key>LSHandlerRank</key>
             <string>Alternate</string>
             <key>CFBundleTypeExtensions</key>
             <array>
-                <string>prg</string>
-                <string>seq</string>
+                <string>bas</string>
                 <string>txt</string>
+                <string>dat</string>
+                <string>scr</string>
             </array>
         </dict>
         <dict>

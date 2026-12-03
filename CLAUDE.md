@@ -40,18 +40,33 @@ fmt / clippy / tests. Done so far (git log has each step):
 - Keyboard: machine CTRL is right Ctrl (left Ctrl keeps the editor's
   shortcuts, which collide with Q-B), as in Edit CBM.
 
-## To do (order in `tmp/PLAN.md`)
-1. BASIC: Color BASIC, Extended BASIC and Disk BASIC tokenized `.BAS`
-   files (tokens, CRUNCH-like encoding), binaries (`.BIN`) and data files
-   as Edit CBM does. Verify against XRoar (`/usr/bin/xroar`).
-2. 40/80 attributes (see the open question in the hand-off notes).
-3. coco-disk Image Manager (`retro_core::disk::DiskImages`), side prompt
-   for two-sided images (`Volume::open_side`). Path dependency for now.
-4. Hex view toggle (offset column / character column in 32 columns).
-5. PDF: colour or monochrome, background optional (check `print_page`).
-6. README, icons, packaging, CI, THIRD_PARTY.txt (still the CBM one),
-   Help text/intro for 40/80, remove leftover Commodore wording in
-   retro-sdl ("C=", "Commodore key" preferences, Atari/CBM comments).
+- BASIC (Color, Extended, Disk): tokenized `.BAS` read and written,
+  checked byte for byte against the ROMs in XRoar (fixtures in
+  `crates/coco/tests/fixtures`). `.BIN` and data files open as text.
+- Image Manager over coco-disk (`apps/edit-coco/src/disk.rs`, path
+  dependency `../../../coco-disk`); two-sided images ask for a side
+  (`Dialog::choose_side`, `App::image_side`).
+- 40/80 attributes: `Document` keeps a parallel attribute byte per
+  character (bg bits 0-2, fg 3-5, underline 6, flash 7; 0 = the screen's
+  own colours) and `typing_attr`. Right Alt + 1-8 (fg), +Shift (bg), U, F,
+  0 (`AttrChange`); status bar shows it. `.SCR` files (`crates/coco/src/
+  screen.rs`): `SCR`, width, (char, attr) pairs, `$0D` ends a line. Text
+  opened as .TXT saves back as .TXT; with attributes, Save asks .SCR or
+  text (`Purpose::KeepAttributes`). BASIC and 32 columns have none.
+- Hex view: on narrow screens Tab switches offsets / characters.
+- PDF: cell backgrounds (`Cell::bg`) for attributes and graphics blocks.
+
+## To do
+1. Icons (`assets/icons` doesn't exist yet; `tools/fontgen icon`), packaging
+   and CI check (CI can't build until coco-disk is released: the path
+   dependency points outside the repo). Screenshots for the README.
+2. Help text and intro for 40/80 columns (the intro is the 32-column one).
+3. Remaining Commodore wording in retro-sdl comments (Shift+C= code, the
+   `Key::Commodore` name, "cbm" in `right_alt = cbm` config value).
+4. An Export menu item for "text without attributes" (Save as text covers
+   it for now). The standard for word-processor attributes is Steve's to
+   research; `.SCR` is ours until then.
+5. XRoar check of the other BASIC corners, `.BIN` handling.
 
 ## Working with Steve
 - Steve Norton: expert in 8-bit machines, new to Rust; explain cargo steps

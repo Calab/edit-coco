@@ -11,9 +11,9 @@ for size in 16 32 48 64 128 256 512; do
     mkdir -p "$dir"
     install -m 644 "icons/edit-coco-$size.png" "$dir/edit-coco.png"
 done
-# The Pet Me fonts the characters are drawn from.
+# The HotCoCo fonts the characters are drawn from.
 mkdir -p "$data/edit-coco/assets/fonts"
-cp -r assets/fonts/Pet-Me "$data/edit-coco/assets/fonts/"
+cp -r assets/fonts/hotcoco "$data/edit-coco/assets/fonts/"
 # The sample files, for Help > Copy Samples.
 mkdir -p "$data/edit-coco/samples"
 cp samples/* "$data/edit-coco/samples/"

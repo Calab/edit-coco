@@ -1,16 +1,15 @@
 SDL2 (the C library, built in by the sdl2 crate) - Zlib
   Copyright (C) 1997-2025 Sam Lantinga
 
-Pet Me fonts (the characters; files in assets/fonts/Pet-Me, not part of
-the program) - Kreative Software Relay Fonts Free Use License 1.2f
-  Copyright (C) Kreative Software
+HotCoCo fonts (the characters; files in assets/fonts/hotcoco, not part of
+the program) - see FreeLicense.txt there (Kreative Software Relay Fonts Free Use License 1.2f)
 
 Rust libraries:
   allocator-api2 0.2.21 - MIT OR Apache-2.0
   bitflags 2.13.2 - MIT OR Apache-2.0
   block2 0.6.2 - MIT
   bumpalo 3.20.4 - MIT OR Apache-2.0
-  cbm-disk 0.1.0 (https://github.com/Calab/cbm-disk?branch=main#11bfb5f3) - MIT OR Apache-2.0
+  coco-disk 0.0.0 (path) - MIT OR Apache-2.0
   cfg-if 1.0.5 - MIT OR Apache-2.0
   core_maths 0.1.1 - MIT
   dispatch2 0.3.1 - Zlib OR Apache-2.0 OR MIT

@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Edit CoCo
-Comment=Edit Commodore PETSCII text and tokenized BASIC files
+Comment=Edit CoCo text and tokenized BASIC files
 Exec=edit-coco %f
 Icon=edit-coco
 Terminal=false

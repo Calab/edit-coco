@@ -15,16 +15,16 @@ for size in 16 32 48 64 128 256 512; do
     install -D -m 644 "assets/icons/edit-coco-$size.png" \
         "$root/usr/share/icons/hicolor/${size}x${size}/apps/edit-coco.png"
 done
-# The Pet Me fonts the characters are drawn from (the program looks in
-# /usr/share/edit-coco/assets/fonts/Pet-Me).
-for f in assets/fonts/Pet-Me/*; do
-    install -D -m 644 "$f" "$root/usr/share/edit-coco/assets/fonts/Pet-Me/$(basename "$f")"
+# The HotCoCo fonts the characters are drawn from (the program looks in
+# /usr/share/edit-coco/assets/fonts/hotcoco).
+for f in assets/fonts/hotcoco/*; do
+    install -D -m 644 "$f" "$root/usr/share/edit-coco/assets/fonts/hotcoco/$(basename "$f")"
 done
 doc="$root/usr/share/doc/edit-coco"
 install -D -m 644 LICENSE "$doc/copyright"
 install -m 644 README.md apps/edit-coco/THIRD_PARTY.txt "$doc/"
 install -m 644 assets/fonts/ui/OFL.txt "$doc/Noto Sans OFL.txt"
-install -m 644 assets/fonts/Pet-Me/FreeLicense.txt "$doc/Pet Me FreeLicense.txt"
+install -m 644 assets/fonts/hotcoco/FreeLicense.txt "$doc/HotCoCo FreeLicense.txt"
 # Example files (Help > Copy Samples copies them somewhere the user can
 # reach; the program looks in /usr/share/edit-coco/samples).
 for f in samples/*; do
@@ -43,10 +43,10 @@ Depends: libc6 (>= 2.35)
 Installed-Size: $size
 Maintainer: Steve Norton <apps@csd.ca>
 Homepage: $homepage
-Description: Text editor for Commodore PETSCII and BASIC files
- Edit CoCo edits Commodore text and tokenized BASIC programs (C64, C128,
- VIC-20 and PET), and reads and writes files inside D64, D71 and D81
- disk images.
+Description: Text editor for TRS-80 Color Computer text and BASIC files
+ Edit CoCo edits CoCo text and tokenized Color BASIC, Extended BASIC
+ and Disk BASIC programs (32, 40 and 80 columns), and reads and writes
+ files inside RS-DOS, OS-9 and DragonDOS disk images.
 EOF
 # Refresh the menu and icon caches after installing or removing.
 for script in postinst postrm; do

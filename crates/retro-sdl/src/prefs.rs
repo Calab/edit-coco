@@ -75,7 +75,7 @@ pub struct View<'a> {
     pub scale: u32,
     pub charsets: &'a [&'a str],
     pub charset: usize,
-    /// Right Alt is the C= key (else AltGr).
+    /// Right Alt sets attributes (else AltGr).
     pub right_alt_cbm: bool,
     /// Mac: the left Control key is a CTRL key.
     pub left_control: bool,
@@ -387,13 +387,13 @@ fn label_width(font: &mut UiFont, rows: &[(&str, Row)]) -> i32 {
 const RESET_COLORS: &str = "Default";
 const LINE_NUMBERS: &str = "Line numbers";
 
-/// What the right Alt key does: the Commodore key, or AltGr (typing the
+/// What the right Alt key does: sets attributes (40 and 80 columns), or AltGr (typing the
 /// characters the keyboard layout puts on it).
 /// Mac: whether the left Control key is a CTRL key or left to macOS.
 const LEFT_CONTROL: [&str; 2] = ["CTRL key", "Left to macOS"];
 
 const RIGHT_ALT: [&str; 2] = [
-    "C= key",
+    "Attributes",
     if cfg!(target_os = "macos") {
         "Option"
     } else {
