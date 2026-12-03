@@ -9,8 +9,9 @@ images.
 It is built from [Edit CBM](https://github.com/Calab/edit-cbm), and works
 the same way wherever the machine allows.
 
-> Version 0.1.0: no packages are published yet. Build it from source (see
-> [Building](#building)).
+> Version 0.1.1: packages for Linux, macOS and Windows are on the
+> [Releases](https://github.com/Calab/edit-coco/releases) page, or build it
+> from source (see [Building](#building)).
 
 ## Usage
 

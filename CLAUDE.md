@@ -10,8 +10,9 @@ GPL-3.0-or-later.
 `tmp/from-cbm/` holds the Edit CoCo notes and its CLAUDE.md; the Working
 rules below are the same ones.
 
-Version 0.1.0, pushed and tagged v0.1.0 (CI release built). Builds, runs, and passes
-Version 0.1.0, nothing pushed (no remote yet). Builds, runs, and passes
+## Status (2026-12-03)
+Version 0.1.1 (0.1.0 released 2026-12-03 from the GitHub coco-disk tag; 0.1.1 uses
+coco-disk from crates.io), pushed. Builds, runs, and passes
 fmt / clippy / tests. Done so far (git log has each step):
 - Copied from Edit CBM, renamed (`crates/coco`, `apps/edit-coco`); the old
   Commodore code is in `tmp/from-cbm/src` for reference (git-ignored).
