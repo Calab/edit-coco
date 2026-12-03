@@ -74,6 +74,11 @@ impl FileFormat for CocoText {
         true
     }
 
+    /// Saved to a disk as an ASCII data file.
+    fn disk_file_type(&self) -> &'static str {
+        "TXT"
+    }
+
     fn decode(&self, bytes: &[u8]) -> Result<Decoded, String> {
         Ok(decode(bytes))
     }

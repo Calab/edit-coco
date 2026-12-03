@@ -163,6 +163,17 @@ pub trait DiskImages {
     /// disk has no file system the machine knows.
     fn open(&self, bytes: &[u8]) -> DiskResult<Box<dyn DiskVolume>>;
 
+    /// How many disks (sides, each with a file system of its own) the
+    /// image holds: more than one and the editor asks which to use.
+    fn volumes(&self, _bytes: &[u8]) -> u32 {
+        1
+    }
+
+    /// Open disk `side` (0 to [`DiskImages::volumes`] - 1) of an image.
+    fn open_side(&self, bytes: &[u8], _side: u32) -> DiskResult<Box<dyn DiskVolume>> {
+        self.open(bytes)
+    }
+
     /// The file systems New Image can format (none: no New Image).
     fn new_systems(&self) -> &'static [&'static str] {
         &[]

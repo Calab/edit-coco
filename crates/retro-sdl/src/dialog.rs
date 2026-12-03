@@ -69,6 +69,8 @@ pub enum Purpose {
     /// Opening a file would switch the window to another system:
     /// Switch / Cancel.
     SwitchSystem,
+    /// A disk image holds two disks: Side 0 / Side 1 / Cancel.
+    ChooseSide,
 }
 
 pub struct Dialog {
@@ -144,6 +146,23 @@ impl Dialog {
             ),
             buttons: vec!["Replace All", "Keep Mine", "Cancel"],
             focus: 2,
+            cancel: 2,
+            button_rects: Vec::new(),
+        }
+    }
+
+    /// Buttons: 0 = Side 0, 1 = Side 1, 2 = Cancel.
+    pub fn choose_side(image: &str) -> Self {
+        Self {
+            purpose: Purpose::ChooseSide,
+            title: "Which side?".into(),
+            text: format!(
+                "{image} holds a disk on each side.\n\
+                 Which side do you want to use? It stays the one used\n\
+                 until another disk image is opened."
+            ),
+            buttons: vec!["Side 0", "Side 1", "Cancel"],
+            focus: 0,
             cancel: 2,
             button_rects: Vec::new(),
         }

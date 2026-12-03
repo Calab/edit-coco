@@ -263,6 +263,11 @@ pub struct App {
     pub gutter_advance: f32,
     /// The dialog box being shown, if any.
     pub dialog: Option<Dialog>,
+    /// The side of a two-sided disk image the user chose, with the image:
+    /// the only one used until another image is opened.
+    image_side: Option<(PathBuf, u32)>,
+    /// A two-sided image waiting for the side to be chosen.
+    pending_side: Option<PathBuf>,
     /// A file dialog waiting for an answer.
     file_job: Option<FileJob>,
     /// The last key press was a command, so the text it would type (e.g.
@@ -381,6 +386,8 @@ impl App {
             bar_height: 24,
             gutter_advance: 0.6,
             dialog: None,
+            image_side: None,
+            pending_side: None,
             file_job: None,
             swallow_text: false,
             modifier_repeat: false,
@@ -747,7 +754,7 @@ impl App {
         let (name, dir) = path.split_last()?;
         let entry = vol.list(dir).ok()?.into_iter().find(|e| e.name == *name)?;
         let kind = entry.kind.trim_matches(['*', '<']);
-        (!kind.is_empty() && kind != "PRG").then(|| self.sys.machine.text_format())
+        (!kind.is_empty() && !matches!(kind, "PRG" | "BAS")).then(|| self.sys.machine.text_format())
     }
 
     /// Read and open a disk image file.
@@ -758,7 +765,27 @@ impl App {
             )));
         };
         let bytes = std::fs::read(image).map_err(SourceError::Io)?;
+        // A two-sided image: the side chosen for it (the first until then).
+        if disks.volumes(&bytes) > 1 {
+            let side = match &self.image_side {
+                Some((p, s)) if p == image => *s,
+                _ => 0,
+            };
+            return disks.open_side(&bytes, side).map_err(SourceError::Disk);
+        }
         disks.open(&bytes).map_err(SourceError::Disk)
+    }
+
+    /// Whether `image` holds more than one disk and the user hasn't yet
+    /// chosen which one to use.
+    fn needs_side(&self, image: &Path) -> bool {
+        let Some(disks) = &self.spec.disks else {
+            return false;
+        };
+        if self.image_side.as_ref().is_some_and(|(p, _)| p == image) {
+            return false;
+        }
+        std::fs::read(image).is_ok_and(|b| disks.volumes(&b) > 1)
     }
 
     /// Write `bytes` to `source`. For a file in an image: read the image
@@ -1774,6 +1801,14 @@ impl App {
                     self.start_file_job(FileJobKind::Export(kind));
                 }
             }
+            Purpose::ChooseSide => {
+                if let Some(image) = self.pending_side.take()
+                    && button < 2
+                {
+                    self.image_side = Some((image.clone(), button as u32));
+                    self.load_image_page(image);
+                }
+            }
             Purpose::ReopenAs => {
                 let name = d.buttons.get(button).copied();
                 let chosen = self
@@ -2156,17 +2191,16 @@ impl App {
         // A program stays a program: in the new system's first BASIC if it
         // has none of that name (a C64 program in the C128's BASIC 7.0).
         let format = self.format.name();
-        let was_program = self.format.disk_file_type() == "PRG";
+        let was_program = matches!(self.format.disk_file_type(), "PRG" | "BAS");
         let formats = self.sys.machine.formats();
         self.format = formats
             .iter()
             .copied()
             .find(|f| f.name() == format)
             .or_else(|| {
-                formats
-                    .iter()
-                    .copied()
-                    .find(|f| was_program && f.can_encode() && f.disk_file_type() == "PRG")
+                formats.iter().copied().find(|f| {
+                    was_program && f.can_encode() && matches!(f.disk_file_type(), "PRG" | "BAS")
+                })
             })
             .unwrap_or_else(|| self.sys.machine.text_format());
         self.rebuild_menus();
@@ -2643,6 +2677,13 @@ impl App {
     /// Read `image` and show it on the page. When the document came from
     /// it, start in the document's directory with its file selected.
     fn load_image_page(&mut self, image: PathBuf) {
+        // A new image with two disks on it: ask which side first.
+        if self.needs_side(&image) {
+            let name = file_label(&image.to_string_lossy());
+            self.pending_side = Some(image);
+            self.dialog = Some(Dialog::choose_side(&name));
+            return;
+        }
         let vol = self.open_image(&image);
         let Some(p) = &mut self.image_page else {
             return;

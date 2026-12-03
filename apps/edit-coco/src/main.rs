@@ -8,6 +8,8 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+mod disk;
+
 use coco::machine::{INVERSE, LOWERCASE};
 use coco::{Coco, Model, keyboard::CocoKeyboard, model};
 use retro_sdl::{AppSpec, System, render::Palette};
@@ -258,7 +260,7 @@ fn main() -> ExitCode {
         title: "Edit CoCo",
         app_id: APP_ID,
         systems: model::MODELS.iter().map(|m| system(m)).collect(),
-        disks: None,
+        disks: Some(Box::new(disk::CocoDisks)),
         icon: b'C',
         intros: INTROS,
         samples: find_dir(Path::new("samples")),
