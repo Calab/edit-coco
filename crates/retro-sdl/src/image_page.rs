@@ -1154,8 +1154,8 @@ impl ImagePage {
         let row_h = lh.max(cell) + pad;
         let button = |font: &mut UiFont, s: &str| font.measure(s) + pad * 4;
         let digit = font.measure("0");
-        // Files: lock mark, NAME EXT, size, date (Atari); NAME, type,
-        // blocks, size (Commodore).
+        // Files: lock mark, NAME EXT, size, date; NAME, type,
+        // blocks, size.
         let kinds = !self.file_types.is_empty();
         let mark_w = if self.names_ext {
             font.measure("*") + pad * 2

@@ -2,8 +2,8 @@
 //! top right of the window, leaving the text visible (and not dimmed) so
 //! matches can be seen as they're found.
 //!
-//! The Find and Replace fields are Atari text, typed with the same keys
-//! as the document (inverse, CONTROL graphics, Esc) and shown in the Atari
+//! The Find and Replace fields are machine text, typed with the same keys
+//! as the document (inverse, CONTROL graphics, Esc) and shown in the machine's
 //! character set. The panel leaves their boxes empty and reports where
 //! they are ([`FindPage::fields`]); the view draws the text in them.
 
@@ -45,8 +45,8 @@ impl Field {
         matches!(self, Field::FindText | Field::ReplaceText | Field::LineText)
     }
 
-    /// The Atari text fields.
-    pub fn is_atari(self) -> bool {
+    /// The machine text fields.
+    pub fn is_machine_text(self) -> bool {
         matches!(self, Field::FindText | Field::ReplaceText)
     }
 }
@@ -68,7 +68,7 @@ fn order(mode: Mode) -> &'static [Field] {
     }
 }
 
-/// How many characters an Atari field shows.
+/// How many characters a machine-text field shows.
 pub const FIELD_CHARS: i32 = 22;
 
 /// The values the panel shows.
@@ -88,7 +88,7 @@ pub struct FindPage {
     hits: Vec<(Rect, Field, Op)>,
     /// Where the panel was last drawn.
     area: Rect,
-    /// Where the Atari fields' text goes (inside their frames), and the
+    /// Where the machine-text fields' text goes (inside their frames), and the
     /// character cell size, from the last draw.
     pub fields: Vec<(Field, Rect)>,
     pub cell: i32,
@@ -164,7 +164,7 @@ impl FindPage {
 
     /// Draw the panel at the top right of the text area (`top` to
     /// `bottom`), or at the bottom left if that would cover `avoid` (the
-    /// found text), with Atari character cells of `cell` pixels in its
+    /// found text), with machine character cells of `cell` pixels in its
     /// fields.
     #[allow(clippy::too_many_arguments)]
     pub fn draw(
@@ -181,7 +181,7 @@ impl FindPage {
         let t = &THEME;
         let lh = font.line_height();
         self.cell = cell;
-        // Rows are as tall as an Atari field (a character and a border).
+        // Rows are as tall as a machine-text field (a character and a border).
         let field_h = cell + 4;
         let row = lh.max(field_h) + pad * 2;
         let button = |font: &mut UiFont, s: &str| font.measure(s) + pad * 4;

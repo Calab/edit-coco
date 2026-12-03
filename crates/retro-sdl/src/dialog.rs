@@ -50,7 +50,7 @@ pub enum Purpose {
     /// Choose the format to save in; the buttons are the formats' names,
     /// then Cancel.
     SaveAsFormat,
-    /// Export as text: 0 = Atari font, 1 = standard Unicode, 2 = ASCII,
+    /// Export as text: 0 = machine font, 1 = standard Unicode, 2 = ASCII,
     /// 3 = Cancel.
     Export,
     /// Characters won't export exactly: Export Anyway / Cancel.

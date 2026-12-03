@@ -92,7 +92,7 @@ impl App {
 
         // The Find panel, under the menus.
         if let Some(mut p) = self.find.take() {
-            // Atari characters in its fields at twice their size (more on
+            // machine characters in its fields at twice their size (more on
             // high-DPI displays), whatever the zoom.
             let cell = 8 * (2.0 * self.ratio).round().max(1.0) as i32;
             let found = self.found_rect(f);
@@ -214,7 +214,7 @@ impl App {
         ))
     }
 
-    /// An Atari text field of the Find panel in `r`: its text in the
+    /// A machine text field of the Find panel in `r`: its text in the
     /// screen's colours, scrolled to keep the cursor in view, with the
     /// selection, and the cursor when it has the focus.
     fn draw_field(
@@ -280,7 +280,7 @@ impl App {
         let c = self.screen_colors();
         let mix = |a: u8, b: u8| ((u16::from(a) * 11 + u16::from(b) * 9) / 20) as u8;
         // The numbers sit on the border colour. Where the text is nearly
-        // that colour (the C64's and C128's), they'd vanish: use the
+        // that colour (on some machines), they'd vanish: use the
         // screen's background instead, which is what the text stands out
         // against.
         let far = |a: Color, b: Color| {
@@ -300,7 +300,7 @@ impl App {
         let layout = &f.layout;
         let cell = f.cell as i32;
         // Numbers end a character's width before the text, and sit on
-        // the same baseline as the Atari characters (their bottom row
+        // the same baseline as the machine's characters (their bottom row
         // is the space between lines).
         let right = f.gutter_x + f.gutter_w as i32 - cell;
         let baseline = cell * 7 / 8;
@@ -433,7 +433,7 @@ impl App {
                     } else {
                         colour(look)
                     };
-                    // Flashing characters (C128 80 columns) show in step
+                    // Flashing characters (CoCo 40 and 80 columns) show in step
                     // with the cursor.
                     if look.flash && !flash_on {
                         continue;
@@ -558,7 +558,7 @@ impl App {
         }
         let m = &self.sys.machine;
         parts.push((m.name().into(), t.text));
-        // The file's type: "Atari BASIC", "ATASCII"...
+        // The file's type: "Color BASIC", "TEXT"...
         parts.push((self.format.status_name().into(), t.text));
         if m.charset() != 0 {
             parts.push((m.charsets()[m.charset()].into(), t.text));
@@ -740,10 +740,7 @@ impl App {
              F2  Save\n\
              F3 / Shift+F3  Find next / previous\n\
              F4  The system's own width / window width\n\
-             F5  Show / hide control codes (outside quotes)\n\
-             Shift+F5  Highlight control codes in a colour of their own\n\
-             F6  Colour and reverse codes act on the text, or not\n\
-             F7 or Shift+C=  Graphics / Mixed case character set\n\
+             F7  Lower case / inverse letters (32 columns)\n\
              F8  Editor Hex view (Esc or F8 closes; Print prints it)\n\
              F9  Preferences\n\
              F10  Menus\n\

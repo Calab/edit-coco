@@ -2,7 +2,7 @@
 //!
 //! The front end (SDL) turns physical key events into [`KeyInput`]; the
 //! machine's keyboard module turns those into [`EditAction`]s. That keeps the
-//! Atari (or C64) keyboard rules testable without a window.
+//! keyboard rules testable without a window.
 
 /// A key, independent of the windowing library.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -14,8 +14,8 @@ pub enum Key {
     /// modifier is held. Holds the unshifted key's character, lower case
     /// (e.g. `'a'`, `','`, `'2'`).
     Control(char),
-    /// The same, with the Commodore (C=) key held instead.
-    Commodore(char),
+    /// The same, with the right Alt held instead (the CoCo's attribute key).
+    Alt(char),
     /// A function key, F1-F12. (Plain function keys are editor commands;
     /// the machine sees them only with its CONTROL key held.)
     Function(u8),
@@ -40,8 +40,8 @@ pub struct Mods {
     pub shift: bool,
     /// The machine's CONTROL key (not the PC Ctrl used for editor commands).
     pub control: bool,
-    /// The Commodore (C=) key.
-    pub commodore: bool,
+    /// The right Alt key (sets attributes).
+    pub attr_key: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

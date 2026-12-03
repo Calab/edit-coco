@@ -495,7 +495,7 @@ impl Editor {
 }
 
 /// Which bytes of `line` count as columns for tab stops: not control codes
-/// outside quotes, which a C64 screen never shows (so tabbing lands in
+/// outside quotes, which a screen never shows (so tabbing lands in
 /// the same place whether codes are shown or hidden).
 fn tab_counted(machine: &dyn Machine, line: &[u8]) -> Vec<bool> {
     let quote = machine.quote_code();

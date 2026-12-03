@@ -7,7 +7,7 @@ use crate::tabs::TabStops;
 /// written back when it's saved in the same format.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FileMeta {
-    /// Where a program loads in memory (a Commodore PRG file's first two
+    /// Where a program loads in memory (a program file's first two
     /// bytes), if the file has one.
     pub load_address: Option<u16>,
     /// Bytes after the program (machine code, say), written back after it.
@@ -55,7 +55,7 @@ pub struct CaseOffer {
 }
 
 /// What a code in the text does to the characters after it, on machines
-/// whose text carries colour and reverse codes (the Commodores).
+/// whose text carries colour and reverse codes (some machines).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CodeEffect {
     /// Text after it is drawn in this colour (a number in the machine's
@@ -63,7 +63,7 @@ pub enum CodeEffect {
     Colour(u8),
     ReverseOn,
     ReverseOff,
-    /// The C128's 80-column screen: underline, flash, and a character set
+    /// A per-character attribute screen: underline, flash, and a character set
     /// (an index into [`Machine::charsets`]) for the characters after it.
     UnderlineOn,
     UnderlineOff,
@@ -104,7 +104,7 @@ pub enum CursorStyle {
 }
 
 pub trait Machine {
-    /// Short display name, e.g. "Atari 8-bit".
+    /// Short display name, e.g. "CoCo 32 Columns".
     fn name(&self) -> &'static str;
 
     /// The glyph shown for a machine code: one byte per row, bit 7 is the
@@ -126,7 +126,7 @@ pub trait Machine {
     }
 
     /// Whether a byte written to the screen shows in reverse video (bit 7
-    /// on the Commodores and the Atari). Default: when bit 7 is set.
+    /// on some machines). Default: when bit 7 is set.
     fn screen_code_reversed(&self, s: u8) -> bool {
         s & 0x80 != 0
     }
@@ -242,7 +242,7 @@ pub trait Machine {
     }
 
     /// The quote character: codes between quotes act only up to the
-    /// closing quote and are never hidden (the C64's quote mode).
+    /// closing quote and are never hidden (a quote mode).
     fn quote_code(&self) -> Option<u8> {
         None
     }
@@ -254,15 +254,15 @@ pub trait Machine {
     }
 
     /// Whether characters are drawn twice as wide as they're tall (the
-    /// VIC-20's 22-column screen, whose pixels are wide).
+    /// 22-column screen, whose pixels are wide).
     fn wide_pixels(&self) -> bool {
         false
     }
 
-    /// Native screen width in characters (40 for both Atari and C64).
+    /// Native screen width in characters (32, 40 or 80 on the CoCo).
     fn screen_columns(&self) -> usize;
 
-    /// Blank columns at the left of the native screen (2 on the Atari).
+    /// Blank columns at the left of the native screen .
     fn left_margin(&self) -> usize;
 
     /// Machine code used to display an ASCII character in the editor's own

@@ -287,7 +287,7 @@ impl<F: Copy + PartialEq> Ui<'_, '_, '_, F> {
         self.canvas.set_draw_color(t.border);
         let _ = self.canvas.draw_rect(swatch);
         let mut cx = x + sw + self.pad * 3;
-        // A plain list of colours (the Commodore machines) has no
+        // A plain list of colours (some machines) has no
         // luminance: just the colour's number.
         let hue_label = if lum_f.is_some() { "Hue" } else { "Color" };
         cx += self.font.draw(self.canvas, cx, y, hue_label, t.text) + self.pad * 2;
@@ -355,7 +355,7 @@ impl<F: Copy + PartialEq> Ui<'_, '_, '_, F> {
         );
     }
 
-    /// An empty framed box for a field the caller fills in (the Atari
+    /// An empty framed box for a field the caller fills in (a machine's
     /// text fields): clicking it focuses `f`.
     pub fn field_box(&mut self, f: F, r: Rect) {
         let t = &THEME;

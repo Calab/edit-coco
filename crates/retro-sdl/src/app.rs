@@ -210,7 +210,7 @@ pub struct App {
     image_copy: Option<Vec<u8>>,
     /// The Find / Go to Line panel, when open, and what it holds.
     pub find: Option<FindPage>,
-    /// The Find and Replace fields: one-line Atari text, and how far each
+    /// The Find and Replace fields: one-line machine text, and how far each
     /// is scrolled sideways.
     pub find_field: Editor,
     pub replace_field: Editor,
@@ -764,7 +764,7 @@ impl App {
     }
 
     /// The text format, for a file in an image whose type says it's data
-    /// rather than a program (anything but PRG, on disks with types).
+    /// rather than a program (a data file, on disks with types).
     fn data_file_in_image(&self, source: &Source) -> Option<&'static dyn FileFormat> {
         let Source::Image { image, path } = source else {
             return None;
@@ -953,7 +953,7 @@ impl App {
                 if e.kind() == std::io::ErrorKind::NotFound
                     && matches!(source, Source::File(_)) =>
             {
-                // In the format its extension names (BASIC for .PRG).
+                // In the format its extension names (BASIC for .BAS).
                 let ext = source.extension();
                 self.format = self
                     .sys
@@ -1031,7 +1031,7 @@ impl App {
     }
 
     fn file_dialog(&self, title: &str, for_save: bool) -> rfd::FileDialog {
-        // Each extension in both cases: file names on Atari disks are in
+        // Each extension in both cases: file names on disks are in
         // capitals, on a PC often not.
         let both = |exts: &[&str]| -> Vec<String> {
             exts.iter()
@@ -1040,7 +1040,7 @@ impl App {
         };
         // The macOS Open panel has no file-type menu: it would only allow
         // the listed extensions, hiding files with none (often the case
-        // for Atari Logo files). Show every file there instead.
+        // for other files). Show every file there instead.
         if !for_save && cfg!(target_os = "macos") {
             let d = rfd::FileDialog::new().set_title(title);
             return self.in_start_dir(d, for_save);
@@ -1499,7 +1499,7 @@ impl App {
     /// Write a pending save, first asking if lines would be saved as
     /// ERROR- lines. On success the file becomes the document's.
     fn save_to(&mut self, save: PendingSave) {
-        // A program for one of several memory set-ups (the VIC-20's) that
+        // A program for one of several memory set-ups that
         // isn't for any of them yet: ask which.
         let memory = save.format.memory();
         let load = self.editor.doc.meta.load_address;
@@ -2194,37 +2194,21 @@ impl App {
         self.config.scale = scale.clamp(config::MIN_SCALE as i32, config::MAX_SCALE as i32) as u32;
     }
 
-    /// Whether key `k` with modifiers `m` is Shift+C=, pressed in either
-    /// order: Shift with C= held, or C= with Shift held.
-    fn is_shift_commodore(&self, k: Keycode, m: Mod) -> bool {
+    /// Whether key `k` with modifiers `m` is Shift pressed with the right
+    /// Alt held, or the right Alt with Shift held (the start of Alt+Shift
+    /// and a digit, a background colour).
+    fn is_alt_shift(&self, k: Keycode, m: Mod) -> bool {
         let shift = Mod::LSHIFTMOD | Mod::RSHIFTMOD;
-        self.config.right_alt_cbm
+        self.config.right_alt_attr
             && !self.modifier_repeat
-            && ((matches!(k, Keycode::LSHIFT | Keycode::RSHIFT)
-                && m.intersects(self.commodore_mod()))
+            && ((matches!(k, Keycode::LSHIFT | Keycode::RSHIFT) && m.intersects(self.attr_mod()))
                 || (k == Keycode::RALT && m.intersects(shift)))
     }
 
-    /// Shift+C=: switch character set. Inside quotes, or with CTRL held,
-    /// also type the code that switches to it ($0E Mixed case, $8E
-    /// Graphics on the Commodores), as a program would PRINT it.
-    fn shift_commodore(&mut self, ctrl: bool, layout: &Layout) {
+    /// Alt and Shift are down: keep the operating system from taking the
+    /// pair for its own hotkey (Windows' "switch input language").
+    fn alt_shift_pressed(&mut self) {
         crate::os_keys::keep_alt_shift_for_the_editor();
-        let m = self.sys.machine.as_ref();
-        let next = (m.charset() + 1) % m.charsets().len();
-        let cur = self.editor.doc.cursor();
-        let quoted = attrs::in_quotes(m, self.editor.doc.line(cur.line), cur.col);
-        // (The hex view has no cursor: it only switches.)
-        if (ctrl || quoted)
-            && self.hex.is_none()
-            && let Some(code) = m.charset_code(next)
-        {
-            self.editor
-                .apply(EditAction::Insert(code), layout, m, false);
-        }
-        self.set_charset(next);
-        let m = &self.sys.machine;
-        self.message = Some(format!("{} character set", m.charsets()[m.charset()]));
     }
 
     /// Show the system with id `id` in this window. Returns false if
@@ -2263,7 +2247,7 @@ impl App {
         // The document is now in the new system's format of the same name
         // (its BASIC 2.0, say), or its text format.
         // A program stays a program: in the new system's first BASIC if it
-        // has none of that name (a C64 program in the C128's BASIC 7.0).
+        // has none of that name.
         let format = self.format.name();
         let was_program = matches!(self.format.disk_file_type(), "PRG" | "BAS");
         let formats = self.sys.machine.formats();
@@ -2321,7 +2305,7 @@ impl App {
         self.find.as_ref().filter(|p| p.active)
     }
 
-    /// The Atari text field with the focus, if one has it.
+    /// The machine text field with the focus, if one has it.
     fn focused_field(&mut self) -> Option<&mut Editor> {
         match self.find.as_ref()?.focused() {
             find_page::Field::FindText => Some(&mut self.find_field),
@@ -2345,7 +2329,7 @@ impl App {
         )
     }
 
-    /// The find text for messages, with tags for Atari characters.
+    /// The find text for messages, with tags for machine characters.
     fn find_label(&self) -> String {
         self.sys.machine.export_ascii(self.find_field.doc.line(0))
     }
@@ -2479,7 +2463,7 @@ impl App {
         }
     }
 
-    /// A click on the panel: on an Atari field, also put its cursor there.
+    /// A click on the panel: on a machine-text field, also put its cursor there.
     fn find_click(&mut self, x: i32, y: i32, shift: bool, double: bool, f: &Frame) -> bool {
         let Some(p) = &mut self.find else {
             return false;
@@ -2516,8 +2500,8 @@ impl App {
     /// editor's shortcut key, Option moves by words on a Mac.
     fn edit_keys(&self, m: Mod) -> Keys {
         let machine_ctrl = m.intersects(self.machine_ctrl_mod());
-        let commodore = m.intersects(self.commodore_mod()) && !machine_ctrl;
-        let own = !machine_ctrl && !commodore;
+        let attr_key = m.intersects(self.attr_mod()) && !machine_ctrl;
+        let own = !machine_ctrl && !attr_key;
         Keys {
             shift: m.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD),
             ctrl: m.intersects(self.shortcut_mod()) && own,
@@ -2551,7 +2535,7 @@ impl App {
     }
 
     /// A key pressed while the Find or Go to Line panel is open. Returns
-    /// true if the panel used it; other keys go on to the Atari field
+    /// true if the panel used it; other keys go on to the machine-text field
     /// with the focus, if any, as if typed in the document.
     fn find_key(&mut self, k: Keycode, shift: bool, layout: &Layout) -> bool {
         use find_page::Field as F;
@@ -2572,21 +2556,21 @@ impl App {
                 _ if go_to => self.go_to_line(layout),
                 _ => self.find_next(!shift, layout),
             },
-            // Esc closes the panel, from the fields too. (The C128's ESC
+            // Esc closes the panel, from the fields too. (A machine's ESC
             // code is typed there with CTRL+[.)
             Keycode::ESCAPE => self.close_find(),
             Keycode::SPACE if !f.is_text() => {
                 self.find_apply(f, Op::Toggle, layout);
                 self.find_apply(f, Op::Press, layout);
             }
-            // Anything else isn't the panel's: an Atari field takes it as
+            // Anything else isn't the panel's: a machine-text field takes it as
             // a key, and the Go to Line box the text it types.
             _ => return false,
         }
         true
     }
 
-    /// Ctrl+A / C / X / V in an Atari field: select all, copy, cut, paste
+    /// Ctrl+A / C / X / V in a machine-text field: select all, copy, cut, paste
     /// (one line).
     fn field_clipboard(&mut self, k: Keycode, clipboard: &ClipboardUtil) {
         let layout = self.field_layout();
@@ -3671,7 +3655,7 @@ impl App {
             scale: self.config.scale,
             charsets: self.sys.machine.charsets(),
             charset: self.sys.machine.charset(),
-            right_alt_cbm: self.config.right_alt_cbm,
+            right_alt_attr: self.config.right_alt_attr,
             left_control: self.config.left_control,
             warn_on: self.config.line_warning_on,
             warn_col: self.config.line_warning,
@@ -3704,7 +3688,7 @@ impl App {
                 self.sys.machine.charset(),
                 self.sys.machine.charsets().len(),
             ),
-            Field::RightAlt => (usize::from(!self.config.right_alt_cbm), 2),
+            Field::RightAlt => (usize::from(!self.config.right_alt_attr), 2),
             Field::LeftControl => (usize::from(!self.config.left_control), 2),
             Field::DirMode => (usize::from(self.config.dir_mode == DirMode::Fixed), 2),
             _ => return None,
@@ -3718,7 +3702,7 @@ impl App {
             (Field::Zoom, Op::Dec) => self.set_scale(self.config.scale as i32 - 1),
             (Field::Zoom, Op::Inc) => self.set_scale(self.config.scale as i32 + 1),
             (Field::Charset, Op::Choose(i)) => self.set_charset(i),
-            (Field::RightAlt, Op::Choose(i)) => self.config.right_alt_cbm = i == 0,
+            (Field::RightAlt, Op::Choose(i)) => self.config.right_alt_attr = i == 0,
             (Field::LeftControl, Op::Choose(i)) => self.config.left_control = i == 0,
             (Field::LineNumbers, Op::Toggle) => {
                 self.config.line_numbers = !self.config.line_numbers
@@ -4050,7 +4034,7 @@ impl App {
             Redo => {
                 self.editor.redo(layout);
             }
-            // In the hex view, Copy takes the whole dump as PETSCII text
+            // In the hex view, Copy takes the whole dump as text
             // (one line to a row), to paste into a document.
             Copy if self.hex.is_some() => {
                 let lines: Vec<Vec<u8>> = self
@@ -4319,10 +4303,10 @@ impl App {
         }
     }
 
-    /// The Commodore (C=) key: the right Alt (Option), unless it's set to
+    /// The attribute key: the right Alt (Option), unless it's set to
     /// type characters (AltGr). The left Alt is always the system's.
-    fn commodore_mod(&self) -> Mod {
-        if self.config.right_alt_cbm {
+    fn attr_mod(&self) -> Mod {
+        if self.config.right_alt_attr {
             Mod::RALTMOD
         } else {
             Mod::empty()
@@ -4366,19 +4350,19 @@ impl App {
         if self.print.is_some() || self.fonts.is_some() {
             return false;
         }
-        // The Find panel: text goes to an Atari field the normal way.
+        // The Find panel: text goes to a machine-text field the normal way.
         if let Some(p) = self.active_find() {
             match p.focused() {
                 find_page::Field::LineText => {
                     self.line_text_input(text);
                     return false;
                 }
-                f if !f.is_atari() => return false,
+                f if !f.is_machine_text() => return false,
                 _ => {}
             }
         }
         let ctrl_held =
-            held.intersects(self.shortcut_mod() | self.machine_ctrl_mod() | self.commodore_mod());
+            held.intersects(self.shortcut_mod() | self.machine_ctrl_mod() | self.attr_mod());
         let mut typed = false;
         if self.overlay == Overlay::None && !ctrl_held {
             for c in text.chars() {
@@ -4396,7 +4380,7 @@ impl App {
         let field_layout = self.field_layout();
         let machine = self.sys.machine.as_ref();
         if let Some(p) = self.find.as_ref().filter(|p| p.active)
-            && p.focused().is_atari()
+            && p.focused().is_machine_text()
         {
             use EditAction as A;
             let field = if p.focused() == find_page::Field::FindText {
@@ -4463,11 +4447,11 @@ impl App {
             _ => (k, m),
         };
         let machine_ctrl = m.intersects(self.machine_ctrl_mod());
-        let commodore = m.intersects(self.commodore_mod()) && !machine_ctrl;
-        let editor_ctrl = m.intersects(self.shortcut_mod()) && !machine_ctrl && !commodore;
+        let attr_key = m.intersects(self.attr_mod()) && !machine_ctrl;
+        let editor_ctrl = m.intersects(self.shortcut_mod()) && !machine_ctrl && !attr_key;
         let shift = m.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
-        // The left Alt is the system's (menus); the right one is C= or AltGr.
-        let alt = m.intersects(Mod::LALTMOD) && !machine_ctrl && !commodore;
+        // The left Alt is the system's (menus); the right one sets attributes or is AltGr.
+        let alt = m.intersects(Mod::LALTMOD) && !machine_ctrl && !attr_key;
         let layout = &ctx.frame.layout;
 
         if self.file_job.is_some() {
@@ -4550,16 +4534,15 @@ impl App {
             self.image_action(action);
             return false;
         }
-        // Shift+C= switches the character set in the hex view too.
-        if self.hex.is_some() && self.is_shift_commodore(k, m) {
-            self.shift_commodore(machine_ctrl, layout);
+        if self.hex.is_some() && self.is_alt_shift(k, m) {
+            self.alt_shift_pressed();
             return false;
         }
         if self.hex.is_some() && self.hex_key(k, editor_ctrl, alt, ctx.frame) {
             self.swallow_text = true;
             return false;
         }
-        // The Find panel takes its own keys; the rest go to its Atari
+        // The Find panel takes its own keys; the rest go to its machine-text
         // field (if one has the focus) as if typed in the text. The
         // editor's shortcuts still work, Ctrl+A/C/X/V acting on the field.
         if let Some(p) = self.active_find() {
@@ -4586,7 +4569,7 @@ impl App {
             let Some(p) = self.active_find() else {
                 return false;
             };
-            let in_field = p.focused().is_atari();
+            let in_field = p.focused().is_machine_text();
             if in_field
                 && !machine_ctrl
                 && let Some(action) = word_key(k, editor_ctrl, m)
@@ -4656,9 +4639,8 @@ impl App {
             return false;
         }
 
-        // Shift+C= switches the character set, as on the C64.
-        if self.is_shift_commodore(k, m) {
-            self.shift_commodore(machine_ctrl, layout);
+        if self.is_alt_shift(k, m) {
+            self.alt_shift_pressed();
             return false;
         }
 
@@ -4678,7 +4660,7 @@ impl App {
 
         // Moving by words (Ctrl+arrows; Option+arrows on a Mac).
         if !machine_ctrl
-            && !commodore
+            && !attr_key
             && let Some(action) = word_key(k, editor_ctrl, m)
         {
             self.editor
@@ -4750,7 +4732,7 @@ impl App {
         }
 
         // Shift+F5: Highlight Codes.
-        if k == Keycode::F5 && shift && !alt && !machine_ctrl && !commodore {
+        if k == Keycode::F5 && shift && !alt && !machine_ctrl && !attr_key {
             self.command(Command::ToggleHighlightCodes, ctx);
             return false;
         }
@@ -4765,7 +4747,7 @@ impl App {
             return false;
         }
         // Function keys only act on their own: Shift+F4 is not F4.
-        let plain = !shift && !alt && !machine_ctrl && !commodore;
+        let plain = !shift && !alt && !machine_ctrl && !attr_key;
         let fkey = match k {
             _ if !plain => None,
             Keycode::F1 => Some(Command::KeyHelp),
@@ -4793,7 +4775,7 @@ impl App {
         let mods = Mods {
             shift,
             control: machine_ctrl,
-            commodore,
+            attr_key,
         };
         let key = match k {
             Keycode::UP => Key::Up,
@@ -4824,8 +4806,8 @@ impl App {
                 let printable = (0x20..0x7F).contains(&code);
                 if machine_ctrl && printable {
                     Key::Control(char::from(code as u8))
-                } else if commodore && printable {
-                    Key::Commodore(char::from(code as u8))
+                } else if attr_key && printable {
+                    Key::Alt(char::from(code as u8))
                 } else {
                     // Printable keys arrive as TextInput, which decides
                     // whether to click; other keys (F-keys with Shift, etc.)
@@ -5131,7 +5113,7 @@ fn word_key(k: Keycode, editor_ctrl: bool, m: Mod) -> Option<EditAction> {
     }
 }
 
-/// The folder of Atari fonts that comes with the program, if there is
+/// The folder of fonts that comes with the program, if there is
 /// one: `fonts/FNT` beside the program (the Windows and Linux packages),
 /// inside the Mac app (`Contents/Resources/FNT`), where the Linux
 /// installer puts them (`~/.local/share/<app>/fonts`), or, for a build

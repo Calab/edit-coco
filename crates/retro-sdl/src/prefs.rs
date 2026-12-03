@@ -66,7 +66,7 @@ use crate::widgets::Ui;
 
 /// The values the page shows.
 pub struct View<'a> {
-    /// The window's system, e.g. "C64": colours, character set and line
+    /// The window's system, e.g. "CoCo 40 Columns": colours, character set and line
     /// warning are its own.
     pub system: &'a str,
     pub native: bool,
@@ -76,7 +76,7 @@ pub struct View<'a> {
     pub charsets: &'a [&'a str],
     pub charset: usize,
     /// Right Alt sets attributes (else AltGr).
-    pub right_alt_cbm: bool,
+    pub right_alt_attr: bool,
     /// Mac: the left Control key is a CTRL key.
     pub left_control: bool,
     pub warn_on: bool,
@@ -252,7 +252,7 @@ impl Prefs {
                         cx,
                         y,
                         &RIGHT_ALT,
-                        usize::from(!v.right_alt_cbm),
+                        usize::from(!v.right_alt_attr),
                     );
                 }
                 Row::Warn => {

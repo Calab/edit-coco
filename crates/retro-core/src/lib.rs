@@ -1,7 +1,6 @@
 //! Machine-independent core of the retro text editors.
 //!
-//! Text is stored as raw 8-bit *machine codes* (ATASCII for the Atari,
-//! PETSCII for a future Commodore editor). Everything that depends on a
+//! Text is stored as raw 8-bit *machine codes* (ASCII for the CoCo). Everything that depends on a
 //! particular computer -- its character glyphs, its file line endings, its
 //! keyboard -- lives behind the [`machine::Machine`] trait or in the
 //! machine's own crate.

@@ -54,7 +54,7 @@ impl CocoKeyboard {
             // 40 and 80 columns: the right Alt sets the attribute. 1-8 are
             // the foreground colours (with Shift the background), U and F
             // underline and flash, 0 clears them.
-            Key::Commodore(c) if !self.model.vdg => match c {
+            Key::Alt(c) if !self.model.vdg => match c {
                 '1'..='8' if mods.shift => EditAction::Attr(AttrChange::Background(c as u8 - b'1')),
                 '1'..='8' => EditAction::Attr(AttrChange::Foreground(c as u8 - b'1')),
                 'u' | 'U' => EditAction::Attr(AttrChange::ToggleUnderline),
@@ -62,7 +62,7 @@ impl CocoKeyboard {
                 '0' => EditAction::Attr(AttrChange::Reset),
                 _ => EditAction::None,
             },
-            Key::Char(_) | Key::Function(_) | Key::Escape | Key::Commodore(_) => EditAction::None,
+            Key::Char(_) | Key::Function(_) | Key::Escape | Key::Alt(_) => EditAction::None,
             Key::Control('0') if self.model.vdg => {
                 self.colour = (self.colour + 1) % 8;
                 EditAction::None
@@ -184,10 +184,10 @@ mod tests {
     #[test]
     fn right_alt_sets_attributes_in_40_columns_only() {
         let alt = |c, shift| KeyInput {
-            key: Commodore(c),
+            key: Alt(c),
             mods: Mods {
                 shift,
-                commodore: true,
+                attr_key: true,
                 ..Mods::default()
             },
         };

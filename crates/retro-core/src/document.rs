@@ -333,14 +333,14 @@ impl Document {
         }
     }
 
-    /// Insert a blank at the cursor without moving it (Atari "insert char").
+    /// Insert a blank at the cursor without moving it ("insert char").
     pub fn insert_space(&mut self, space: u8) {
         let (col, row, ta) = (self.cursor.col, self.cursor.line, self.typing_attr);
         self.cur_line_mut().insert(col, space);
         self.attrs[row].insert(col, ta);
     }
 
-    /// Delete the whole current line (Atari SHIFT+DELETE).
+    /// Delete the whole current line (SHIFT+DELETE).
     pub fn delete_line(&mut self) {
         self.touch();
         if self.lines.len() == 1 {
@@ -354,7 +354,7 @@ impl Document {
         self.cursor = Pos { line, col: 0 };
     }
 
-    /// Insert an empty line above the current one (Atari SHIFT+INSERT).
+    /// Insert an empty line above the current one (SHIFT+INSERT).
     pub fn insert_line(&mut self) {
         self.touch();
         self.lines.insert(self.cursor.line, Vec::new());

@@ -1,6 +1,6 @@
 [package]
 name = "retro-sdl"
-description = "SDL2 front end for Edit CoCo (copied from Edit Atari; maintained separately)"
+description = "SDL2 front end for Edit CoCo (copied from Edit CBM; maintained separately)"
 edition.workspace = true
 license.workspace = true
 version.workspace = true

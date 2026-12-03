@@ -1,6 +1,6 @@
 //! SDL2 front end shared by the retro text editors.
 //!
-//! A machine-specific program (e.g. `atari_editor`) fills in an [`AppSpec`]
+//! A machine-specific program (e.g. `edit-coco`) fills in an [`AppSpec`]
 //! and calls [`run`]. Everything here is machine-independent.
 
 mod app;
@@ -92,7 +92,7 @@ fn window_icon(sys: &System, icon: u8) -> Option<sdl2::surface::Surface<'static>
 /// One computer the editor can show: a window shows one system at a
 /// time, and can switch to another.
 pub struct System {
-    /// Settings key, e.g. "c64".
+    /// Settings key, e.g. "coco32".
     pub id: &'static str,
     pub machine: Box<dyn Machine>,
     pub keyboard: Box<dyn KeyboardRules>,
@@ -373,7 +373,7 @@ pub fn run(spec: AppSpec, file: Option<PathBuf>) -> Result<(), String> {
                 '\n' => {
                     app.key_down(Keycode::RETURN, Mod::NOMOD, &ctx);
                 }
-                // §: Shift pressed with right Alt held (Shift+C=); ¶: the
+                // §: Shift pressed with right Alt held (Alt+Shift); ¶: the
                 // same with right Ctrl held too.
                 '§' | '¶' => {
                     let mut m = Mod::RALTMOD | Mod::LSHIFTMOD;
@@ -382,7 +382,7 @@ pub fn run(spec: AppSpec, file: Option<PathBuf>) -> Result<(), String> {
                     }
                     app.key_down(Keycode::LSHIFT, m, &ctx);
                 }
-                // |x: right Ctrl+x, ¬x: right Alt+x (the CTRL and C= keys).
+                // |x: right Ctrl+x, ¬x: right Alt+x (the CTRL and attribute keys).
                 '|' | '¬' | '¤' => {
                     let k = chars.next().unwrap_or('A').to_ascii_lowercase();
                     let code = Keycode::from_i32(k as i32).unwrap_or(Keycode::A);
@@ -529,7 +529,7 @@ pub fn run(spec: AppSpec, file: Option<PathBuf>) -> Result<(), String> {
     let mut min_numbers = numbers(app.config.line_numbers, 16);
     while app.running {
         // Draw the first frame straight away; after that, sleep until
-        // something happens (the Atari cursor doesn't blink).
+        // something happens.
         // While a file dialog is open, wake up regularly to check for its
         // answer.
         // Sleep until something happens, waking for a pending file dialog's

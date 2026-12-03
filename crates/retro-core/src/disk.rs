@@ -7,8 +7,7 @@
 //! writes [`DiskVolume::to_bytes`] back itself. Nothing here does file
 //! I/O.
 //!
-//! Names are machine codes exactly as stored on the disk (ATASCII on the
-//! Atari), so they can be drawn in the machine's font and given back
+//! Names are machine codes exactly as stored on the disk (ASCII on the CoCo), so they can be drawn in the machine's font and given back
 //! unchanged. A path is a list of names, directories first: the machine
 //! joins them with its own separator.
 
@@ -48,12 +47,11 @@ pub struct DiskEntry {
     pub modified: Option<DateTime>,
     /// The disk's records for it don't add up: reading it will fail.
     pub damaged: bool,
-    /// Its type as the disk's own listing shows it (`PRG`, `*SEQ`, `PRG<`
-    /// on a Commodore disk), or empty where files have no types.
+    /// Its type as the disk's own listing shows it (`BAS`, `TXT`), or empty where files have no types.
     pub kind: String,
 }
 
-/// A directory as the machine's own listing shows it (a Commodore disk's
+/// A directory as the machine's own listing shows it (a disk's
 /// `LOAD"$",8` then `LIST`), each line in machine codes as LIST prints it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Listing {
@@ -140,13 +138,13 @@ pub struct NewDisk {
     /// The volume name, on systems that have one (empty: none).
     pub volume_name: Vec<u8>,
     /// The disk ID, on systems that have one (two characters on a
-    /// Commodore disk).
+    /// disk).
     pub volume_id: Vec<u8>,
 }
 
 /// The kinds of disk image a machine reads: one for the whole program.
 pub trait DiskImages {
-    /// What to call them in the file dialog, e.g. "Atari disk images".
+    /// What to call them in the file dialog, e.g. "CoCo disk images".
     fn name(&self) -> &'static str;
 
     /// Their file extensions, in upper case without dots, e.g.

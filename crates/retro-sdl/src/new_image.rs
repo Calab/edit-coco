@@ -27,7 +27,7 @@ pub enum Field {
     SectorSize,
     Container,
     Volume,
-    /// The two-character disk ID (Commodore disks).
+    /// The two-character disk ID (disks that have one).
     VolumeId,
     /// The Choose Folder... button.
     Folder,

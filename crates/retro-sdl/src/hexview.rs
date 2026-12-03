@@ -34,7 +34,7 @@ impl App {
     }
 
     /// The hex view's screen rows for a screen `cols` wide. Eight bytes
-    /// to a row (four on the VIC-20); a row wider than the screen wraps.
+    /// to a row (four on a 22 column screen); a row wider than the screen wraps.
     pub fn hex_rows(&self, cols: usize) -> Vec<HexRow> {
         let m = self.sys.machine.as_ref();
         let (bytes, program) = self.hex_bytes();
@@ -101,7 +101,7 @@ impl App {
             }
             codes.push(m.space());
             // The characters are what writing each byte to the screen
-            // would show (the byte is a screen code, not PETSCII).
+            // would show (the byte is a screen code, not a host character).
             let mut reversed = vec![false; codes.len()];
             codes.extend(row.iter().map(|&b| m.code_for_screen_code(b)));
             reversed.extend(row.iter().map(|&b| m.screen_code_reversed(b)));

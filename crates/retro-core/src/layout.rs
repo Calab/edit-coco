@@ -2,7 +2,7 @@
 //!
 //! A line of length `n` wrapped at `w` columns occupies `n / w + 1` rows, so
 //! the cursor always has a cell to sit in after the last character -- the same
-//! rule the Atari screen editor uses for logical lines.
+//! rule a screen editor uses for logical lines.
 
 use crate::document::{Document, Pos};
 

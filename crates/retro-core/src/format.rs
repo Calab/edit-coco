@@ -12,7 +12,7 @@ use crate::document::Document;
 use crate::machine::Decoded;
 
 pub trait FileFormat: Sync {
-    /// Name for messages and dialogs, e.g. "Atari BASIC".
+    /// Name for messages and dialogs, e.g. "Color BASIC".
     fn name(&self) -> &'static str;
 
     /// Name for the status bar, if shorter than [`FileFormat::name`].
@@ -59,14 +59,14 @@ pub trait FileFormat: Sync {
     fn decode(&self, bytes: &[u8]) -> Result<Decoded, String>;
 
     /// The system (its id) a file in this format belongs to, if the file
-    /// says (a Commodore program's load address does). `current` is the
+    /// says (a program's load address can). `current` is the
     /// id of the system the window shows.
     fn system_for(&self, _bytes: &[u8], _current: &str) -> Option<&'static str> {
         None
     }
 
     /// The memory set-ups a program in this format can be for, smallest
-    /// first (the VIC-20 unexpanded, +3K, +24K). Empty for formats without
+    /// first (memory expansions). Empty for formats without
     /// a load address. With more than one, a document with no load address
     /// asks which on its first save.
     fn memory(&self) -> &'static [Memory] {
@@ -74,12 +74,12 @@ pub trait FileFormat: Sync {
     }
 
     /// Further memory set-ups whose size limit is checked on saving, but
-    /// that a new program isn't offered (the C128 with a graphics area).
+    /// that a new program isn't offered (a machine with a graphics area).
     fn other_memory(&self) -> &'static [Memory] {
         &[]
     }
 
-    /// The file type it's saved as on a disk with types (`PRG`, `SEQ`),
+    /// The file type it's saved as on a disk with types (`BAS`, `TXT`),
     /// or empty.
     fn disk_file_type(&self) -> &'static str {
         ""
@@ -105,7 +105,7 @@ pub trait FileFormat: Sync {
 /// A memory set-up a program can be saved for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Memory {
-    /// E.g. "VIC-20 +3K".
+    /// E.g. "32K".
     pub name: &'static str,
     pub load_address: u16,
     /// BASIC's BYTES FREE at power-on: the most a program can take.

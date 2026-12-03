@@ -1,8 +1,8 @@
 //! Things the operating system does with keys that the editor wants for
 //! itself.
 
-/// Shift+right Alt is the editor's Shift+C= (it switches the character
-/// set). Windows treats Alt+Shift pressed and released on their own as the
+/// Right Alt with Shift is how the editor sets a background attribute
+/// (Alt+Shift+1-8). Windows treats Alt+Shift pressed and released on their own as the
 /// "switch input language" hotkey and pops up its language list. Another
 /// key pressed in between cancels that, so while the two are down this
 /// sends a key that has no meaning (virtual key 0xE8, unassigned, as other

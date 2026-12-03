@@ -24,17 +24,17 @@ pub struct Palette {
 }
 
 /// A machine's selectable colours as a grid of hues x luminances (the
-/// Atari's SETCOLOR model; a machine with a plain list of colours can use
+/// A SETCOLOR-like model; a machine with a plain list of colours can use
 /// one luminance).
 #[derive(Clone, Copy)]
 pub struct ColorModel {
     pub hues: u8,
-    /// How many of the hues text and the border can use (the VIC-20's
+    /// How many of the hues text and the border can use (some machines'
     /// characters and border have 8 of its 16 colours).
     pub text_hues: u8,
     pub border_hues: u8,
     pub lums: u8,
-    /// How luminance is numbered for display (2 on the Atari: 0, 2 ... 14).
+    /// How luminance is numbered for display (: 0, 2 ... 14).
     pub lum_step: u8,
     pub rgb: fn(u8, u8) -> (u8, u8, u8),
     /// The colour's name in the machine's terms, e.g. "$94".
@@ -51,7 +51,7 @@ pub fn rgb((r, g, b): (u8, u8, u8)) -> Color {
 /// Two 16x16 grids of 8-pixel-wide glyphs (8 or 12 rows high, as the
 /// machine's cells are), white on transparent, tinted when drawn: the
 /// character set in use, then below it the machine's other set (for the
-/// C128's 80-column screen, where each character has its own).
+/// a screen where each character has its own).
 pub fn build_atlas<'a>(
     creator: &'a TextureCreator<WindowContext>,
     machine: &dyn Machine,

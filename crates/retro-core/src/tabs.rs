@@ -1,7 +1,7 @@
 //! Tab stops modelled on a screen editor's tab map.
 //!
 //! Stops are stored per *physical* screen column of a multi-row logical line
-//! (the Atari's TABMAP is 120 bits: 3 rows x 40 columns). Text columns are
+//! (a TABMAP of 120 bits: 3 rows x 40 columns). Text columns are
 //! converted to physical positions using the machine's screen geometry, so
 //! tabbing lands on the same characters whichever wrap mode is displayed.
 

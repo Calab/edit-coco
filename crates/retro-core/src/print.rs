@@ -84,7 +84,7 @@ pub struct PrintSettings {
     /// Character height, in points.
     pub size: f32,
     /// Character width as a multiple of the height: 1 (square), a half on
-    /// an 80-column screen, 2 on the VIC-20's, as on the screen.
+    /// an 80-column screen, as on the screen.
     pub aspect: f32,
     /// File name and page number at the top of each page.
     pub header: bool,

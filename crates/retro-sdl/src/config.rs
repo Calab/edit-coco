@@ -132,9 +132,9 @@ pub struct Config {
     /// The other systems' settings, by id. (The current system's are in
     /// the fields below; [`Config::store`] copies them in here.)
     pub systems: BTreeMap<String, SystemConfig>,
-    /// The right Alt key is the Commodore (C=) key (else AltGr, or on a
+    /// The right Alt key sets character attributes (else AltGr, or on a
     /// Mac Option, typing characters). Left Alt is always the system's.
-    pub right_alt_cbm: bool,
+    pub right_alt_attr: bool,
     /// On a Mac: the left Control key is a CTRL key too (laptops have no
     /// right one). Off leaves it to macOS.
     pub left_control: bool,
@@ -160,7 +160,7 @@ pub struct Config {
     pub text_color: Option<(u8, u8)>,
     pub background_color: Option<(u8, u8)>,
     pub border_color: Option<(u8, u8)>,
-    /// Flash the cursor (the Atari's doesn't).
+    /// Flash the cursor.
     /// Show editor line numbers in a column left of the text.
     pub line_numbers: bool,
     /// Show control codes outside quotes; when off they take no room on
@@ -225,7 +225,7 @@ impl Default for Config {
         Self {
             system: String::new(),
             systems: BTreeMap::new(),
-            right_alt_cbm: true,
+            right_alt_attr: true,
             left_control: true,
             wrap: WrapMode::Native,
             scale: 2,
@@ -264,7 +264,7 @@ impl Default for Config {
 
 pub const MIN_SCALE: u32 = 1;
 pub const MAX_SCALE: u32 = 8;
-/// The C64 screen editor's logical line: 2 rows of 40 characters.
+/// The longest line a program can type in: the screen editor's logical line: 2 rows of 40 characters.
 pub const DEFAULT_LINE_WARNING: usize = 80;
 pub const MAX_LINE_WARNING: usize = 9999;
 /// Print character sizes, in points.
@@ -322,7 +322,7 @@ impl Config {
 
     pub fn parse(text: &str) -> Self {
         let mut c = Self::default();
-        // The system section being read, if any: `[c64]` starts one.
+        // The system section being read, if any: `[coco32]` starts one.
         let mut section: Option<String> = None;
         for line in text.lines() {
             let t = line.trim();
@@ -343,12 +343,11 @@ impl Config {
             }
             match k.trim() {
                 "system" => c.system = v.to_string(),
-                // (Older versions had settings for the CTRL and C= keys;
-                // CTRL is now always the right Ctrl, C= the right Alt.)
+                // (CTRL is the right Ctrl, the attribute key the right Alt.)
                 "left_control" => c.left_control = v != "off",
                 "right_alt" => match v {
-                    "cbm" => c.right_alt_cbm = true,
-                    "altgr" => c.right_alt_cbm = false,
+                    "attr" | "cbm" => c.right_alt_attr = true,
+                    "altgr" => c.right_alt_attr = false,
                     _ => {}
                 },
                 "line_numbers" => c.line_numbers = v == "on",
@@ -408,7 +407,7 @@ impl Config {
     pub fn to_text(&self) -> String {
         format!(
             "# Retro editor settings\n\
-             # The right Alt key: cbm (sets attributes) | altgr (types characters)\n\
+             # The right Alt key: attr (sets attributes) | altgr (types characters)\n\
              right_alt = {}\n\
              # Mac only: the left Control key is also a CTRL key (on | off)\n\
              left_control = {}\n\
@@ -448,7 +447,7 @@ impl Config {
              # The system a new window starts in, then each system's own settings\n\
              system = {}\n\
              {}",
-            if self.right_alt_cbm { "cbm" } else { "altgr" },
+            if self.right_alt_attr { "attr" } else { "altgr" },
             on_off(self.left_control),
             on_off(self.line_numbers),
             on_off(self.show_codes),
@@ -569,7 +568,7 @@ impl Config {
         let Config {
             system,
             systems,
-            right_alt_cbm,
+            right_alt_attr,
             left_control,
             wrap,
             scale,
@@ -612,7 +611,7 @@ impl Config {
         }
         changed!(
             system,
-            right_alt_cbm,
+            right_alt_attr,
             left_control,
             wrap,
             scale,
@@ -683,7 +682,7 @@ mod tests {
                     ..SystemConfig::default()
                 },
             )]),
-            right_alt_cbm: false,
+            right_alt_attr: false,
             left_control: false,
             line_numbers: true,
             show_codes: false,
@@ -825,8 +824,8 @@ mod tests {
     #[test]
     fn old_control_key_settings_are_ignored() {
         let c = Config::parse("control_key = left_alt\ncommodore_key_side = right");
-        assert!(c.right_alt_cbm);
-        assert!(!Config::parse("right_alt = altgr").right_alt_cbm);
+        assert!(c.right_alt_attr);
+        assert!(!Config::parse("right_alt = altgr").right_alt_attr);
         assert!(Config::default().left_control);
         assert!(!Config::parse("left_control = off").left_control);
     }
@@ -846,7 +845,7 @@ mod tests {
         );
         assert_eq!(c.charset, 0);
         assert_eq!(c.wrap, WrapMode::Native);
-        assert!(c.right_alt_cbm);
+        assert!(c.right_alt_attr);
         assert!(c.line_warning_on);
         assert_eq!(c.line_warning, 80);
         assert_eq!(c.dir_mode, DirMode::Last);
@@ -861,7 +860,7 @@ mod tests {
     #[test]
     fn bad_values_use_defaults() {
         let c = Config::parse("right_alt = shift\nscale = 99\nnonsense");
-        assert!(c.right_alt_cbm);
+        assert!(c.right_alt_attr);
         assert_eq!(c.scale, MAX_SCALE);
     }
 }

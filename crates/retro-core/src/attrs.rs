@@ -9,7 +9,7 @@
 //! * Reverse on lasts until reverse off, over later lines too.
 //! * Between quotes, codes act only up to the closing quote: after it the
 //!   colour and reverse are what they were before the opening quote.
-//!   Quote mode ends with the line, as on the C64.
+//!   Quote mode ends with the line, as on some machines.
 //! * A colour code is drawn in its own colour (RVS ON/OFF in the colour
 //!   in force), and control codes are never drawn reversed, so they
 //!   always look like codes.
