@@ -29,10 +29,12 @@ pub struct SetView {
     /// The built-in set is in use.
     pub builtin: bool,
     /// Its first 128 characters, 8 bytes each.
-    pub glyphs: Vec<[u8; 8]>,
+    pub glyphs: Vec<retro_core::machine::Glyph>,
 }
 
 pub struct View {
+    /// Rows of pixels in a glyph (8, or 12 on the CoCo's 32-column screen).
+    pub rows: usize,
     pub sets: Vec<SetView>,
     pub background: Color,
     pub text: Color,
@@ -187,7 +189,7 @@ impl FontsPage {
             let area = Rect::new(cx, py, preview_w as u32, preview_h as u32);
             ui.canvas.set_draw_color(v.background);
             let _ = ui.canvas.fill_rect(area);
-            let px = (cell / 8).max(1);
+            let px = (cell / v.rows as i32).max(1);
             let mut dots = Vec::new();
             for (n, glyph) in set.glyphs.iter().enumerate() {
                 let gx = cx + (n % PER_ROW) as i32 * cell;

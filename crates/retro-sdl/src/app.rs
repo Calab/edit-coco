@@ -499,14 +499,15 @@ impl App {
         } else {
             self.config.scale
         };
-        let cell = scale * 8;
+        // 8 pixels wide; 8 rows high (the CoCo's 32-column screen: 12).
         let cell_w = if narrow {
-            cell / 2
+            scale * 4
         } else if self.sys.machine.wide_pixels() {
-            cell * 2
+            scale * 16
         } else {
-            cell
+            scale * 8
         };
+        let cell = scale * self.sys.machine.glyph_height() as u32;
         let text_top = self.bar_height;
         let status_top = height as i32 - self.bar_height;
         let rows = ((status_top - text_top).max(0) as u32 / cell) as usize;
@@ -3067,6 +3068,7 @@ impl App {
             .collect();
         let c = self.screen_colors();
         fonts_page::View {
+            rows: machine.glyph_height(),
             sets,
             background: c.background,
             text: c.text,
@@ -3135,13 +3137,15 @@ impl App {
                 self.sys.machine.screen_columns()
             }),
             size: self.config.print_size as f32,
-            aspect: if self.sys.machine.narrow_pixels() {
+            // Width over height of a character cell, from 8 pixels across.
+            aspect: (if self.sys.machine.narrow_pixels() {
                 0.5
             } else if self.sys.machine.wide_pixels() {
                 2.0
             } else {
                 1.0
-            },
+            }) * 8.0
+                / self.sys.machine.glyph_height() as f32,
             header: self.config.print_header,
             line_numbers: self.config.print_line_numbers && self.hex.is_none(),
         }

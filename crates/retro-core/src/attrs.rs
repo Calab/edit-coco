@@ -178,8 +178,8 @@ mod tests {
         fn name(&self) -> &'static str {
             "test"
         }
-        fn glyph(&self, _: u8) -> [u8; 8] {
-            [0; 8]
+        fn glyph(&self, _: u8) -> crate::machine::Glyph {
+            [0; crate::machine::GLYPH_ROWS]
         }
         fn space(&self) -> u8 {
             b' '

@@ -62,13 +62,27 @@ pub enum CodeEffect {
     Charset(usize),
 }
 
+/// The most rows a character cell can have (the CoCo's 32-column screen
+/// draws 8 x 12 cells), and one glyph: a byte per row, bit 7 the leftmost
+/// pixel. A machine whose cells are shorter uses the first rows
+/// ([`Machine::glyph_height`]).
+pub const GLYPH_ROWS: usize = 12;
+pub type Glyph = [u8; GLYPH_ROWS];
+
 pub trait Machine {
     /// Short display name, e.g. "Atari 8-bit".
     fn name(&self) -> &'static str;
 
-    /// The 8x8 glyph shown for a machine code: one byte per row, bit 7 is
-    /// the leftmost pixel. Inverse/reverse video is part of the glyph.
-    fn glyph(&self, code: u8) -> [u8; 8];
+    /// The glyph shown for a machine code: one byte per row, bit 7 is the
+    /// leftmost pixel, 8 pixels wide and [`Machine::glyph_height`] rows
+    /// high (the rest are zero). Inverse/reverse video is part of the glyph.
+    fn glyph(&self, code: u8) -> Glyph;
+
+    /// How many rows tall a character cell is: 8, or 12 for the CoCo's
+    /// 32-column screen.
+    fn glyph_height(&self) -> usize {
+        8
+    }
 
     /// The code whose glyph is the one the screen shows for screen code
     /// `s` (ignoring bit 7, which is reverse video), for views of what
@@ -79,7 +93,7 @@ pub trait Machine {
 
     /// The glyph for a code in character set `charset` (not necessarily
     /// the one in use), for previews.
-    fn charset_glyph(&self, charset: usize, code: u8) -> [u8; 8] {
+    fn charset_glyph(&self, charset: usize, code: u8) -> Glyph {
         let _ = charset;
         self.glyph(code)
     }

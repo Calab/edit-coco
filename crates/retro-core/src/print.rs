@@ -172,6 +172,8 @@ pub fn pdf(
     look: &Look,
 ) -> Vec<u8> {
     let layout = s.layout();
+    // Rows of pixels in a character cell: 8, or 12 on the CoCo.
+    let gh = machine.glyph_height();
     let all_rows = rows(lines, layout.columns);
     let pages: Vec<&[(Option<usize>, &[Cell])]> = if all_rows.is_empty() {
         vec![&[]]
@@ -224,12 +226,13 @@ pub fn pdf(
         w.object(
             font0 + f,
             &format!(
-                "<< /Type /Font /Subtype /Type3 /FontBBox [0 0 8 8] \
-                 /FontMatrix [{} 0 0 0.125 0 0] /CharProcs << {} >> \
+                "<< /Type /Font /Subtype /Type3 /FontBBox [0 0 8 {gh}] \
+                 /FontMatrix [{} 0 0 {} 0 0] /CharProcs << {} >> \
                  /Encoding << /Type /Encoding /Differences [0 {}] >> \
                  /FirstChar 0 /LastChar 255 /Widths [{}] /Resources << >> \
                  /ToUnicode 4 0 R >>",
                 0.125 * s.aspect,
+                1.0 / gh as f32,
                 procs.join(" "),
                 names.join(" "),
                 ["8"; 256].join(" ")
@@ -240,7 +243,7 @@ pub fn pdf(
             if reversed {
                 g = g.map(|row| !row);
             }
-            w.stream(base + code as usize, "", &glyph_proc(&g));
+            w.stream(base + code as usize, "", &glyph_proc(&g, gh));
         }
     }
     let resources = {
@@ -315,7 +318,7 @@ pub fn pdf(
                     "{} rg {:.2} {base:.2} {cell_w:.2} {:.2} re f\n",
                     rgb(cell.ink),
                     left + x as f32 * cell_w,
-                    size / 8.0
+                    size / gh as f32
                 );
             }
         }
@@ -330,7 +333,7 @@ pub fn pdf(
                 if let Some(line) = line {
                     let n = (line + 1).to_string();
                     let x = left - size - n.len() as f32 * DIGIT_WIDTH * n_size;
-                    let base = y - (i + 1) as f32 * size + size / 8.0;
+                    let base = y - (i + 1) as f32 * size + size / gh as f32;
                     c += &format!("1 0 0 1 {x:.2} {base:.2} Tm ({n}) Tj\n");
                 }
             }
@@ -361,10 +364,10 @@ pub fn pdf(
 /// A glyph as a Type 3 procedure: each run of set pixels in a row is one
 /// filled rectangle, a hair bigger than the pixels so neighbours overlap
 /// and no hairline gaps show between them.
-fn glyph_proc(g: &[u8; 8]) -> Vec<u8> {
-    let mut s = String::from("8 0 0 0 8 8 d1\n");
-    for (r, &bits) in g.iter().enumerate() {
-        let y = 7 - r as i32;
+fn glyph_proc(g: &crate::machine::Glyph, rows: usize) -> Vec<u8> {
+    let mut s = format!("8 0 0 0 8 {rows} d1\n");
+    for (r, &bits) in g.iter().enumerate().take(rows) {
+        let y = rows as i32 - 1 - r as i32;
         let mut x = 0;
         while x < 8 {
             if bits & (0x80 >> x) == 0 {
@@ -545,8 +548,8 @@ mod tests {
         fn name(&self) -> &'static str {
             "Blank"
         }
-        fn glyph(&self, _code: u8) -> [u8; 8] {
-            [0; 8]
+        fn glyph(&self, _code: u8) -> crate::machine::Glyph {
+            [0; crate::machine::GLYPH_ROWS]
         }
         fn space(&self) -> u8 {
             b' '
@@ -618,7 +621,7 @@ mod tests {
 
     #[test]
     fn glyphs_become_rectangles() {
-        let p = String::from_utf8(glyph_proc(&[0x81, 0, 0, 0, 0, 0, 0, 0xFF])).unwrap();
+        let p = String::from_utf8(glyph_proc(&[0x81, 0, 0, 0, 0, 0, 0, 0xFF, 0, 0, 0, 0], 8)).unwrap();
         assert_eq!(p.matches(" re").count(), 3);
     }
 }

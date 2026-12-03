@@ -49,6 +49,7 @@ const MIN_HEIGHT: u32 = 450;
 fn window_icon(sys: &System, icon: u8) -> Option<sdl2::surface::Surface<'static>> {
     const SIZE: u32 = 64;
     let glyph = sys.machine.glyph(icon);
+    let rows = sys.machine.glyph_height();
     let (bg, fg) = (sys.palette.background, sys.palette.foreground);
     let mut surface =
         sdl2::surface::Surface::new(SIZE, SIZE, sdl2::pixels::PixelFormatEnum::RGBA32).ok()?;
@@ -56,7 +57,7 @@ fn window_icon(sys: &System, icon: u8) -> Option<sdl2::surface::Surface<'static>
     surface.with_lock_mut(|px| {
         for y in 0..SIZE as usize {
             for x in 0..SIZE as usize {
-                let on = glyph[y / 8] & (0x80 >> (x / 8)) != 0;
+                let on = glyph[y * rows / SIZE as usize] & (0x80 >> (x / 8)) != 0;
                 let (r, g, b) = if on { fg } else { bg };
                 px[y * pitch + x * 4..][..4].copy_from_slice(&[r, g, b, 255]);
             }

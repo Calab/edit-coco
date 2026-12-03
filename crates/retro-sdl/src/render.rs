@@ -48,17 +48,20 @@ pub fn rgb((r, g, b): (u8, u8, u8)) -> Color {
     Color::RGB(r, g, b)
 }
 
-/// Two 16x16 grids of 8x8 glyphs, white on transparent, tinted when
-/// drawn: the character set in use, then below it the machine's other set
-/// (for the C128's 80-column screen, where each character has its own).
+/// Two 16x16 grids of 8-pixel-wide glyphs (8 or 12 rows high, as the
+/// machine's cells are), white on transparent, tinted when drawn: the
+/// character set in use, then below it the machine's other set (for the
+/// C128's 80-column screen, where each character has its own).
 pub fn build_atlas<'a>(
     creator: &'a TextureCreator<WindowContext>,
     machine: &dyn Machine,
 ) -> Result<Texture<'a>, String> {
+    let rows = machine.glyph_height();
+    let height = 32 * rows;
     let mut tex = creator
-        .create_texture_static(PixelFormatEnum::RGBA32, 128, 256)
+        .create_texture_static(PixelFormatEnum::RGBA32, 128, height as u32)
         .map_err(|e| e.to_string())?;
-    let mut px = vec![0u8; 128 * 256 * 4];
+    let mut px = vec![0u8; 128 * height * 4];
     let other = (machine.charset() + 1) % machine.charsets().len().max(1);
     for half in 0..2 {
         for code in 0..=255u8 {
@@ -69,9 +72,9 @@ pub fn build_atlas<'a>(
             };
             let (gx, gy) = (
                 (code as usize % 16) * 8,
-                half * 128 + (code as usize / 16) * 8,
+                half * 16 * rows + (code as usize / 16) * rows,
             );
-            for (row, bits) in g.iter().enumerate() {
+            for (row, bits) in g.iter().enumerate().take(rows) {
                 for col in 0..8 {
                     if bits & (0x80 >> col) != 0 {
                         let i = ((gy + row) * 128 + gx + col) * 4;
@@ -110,10 +113,16 @@ impl Grid<'_, '_> {
         )
     }
 
+    /// How many rows of pixels a glyph has (the atlas holds 32 of them
+    /// stacked: 16 per character set, two sets).
+    fn glyph_rows(&self) -> u32 {
+        (self.atlas.query().height / 32).max(1)
+    }
+
     /// Underline the cell at (col, row): its bottom pixel row.
     pub fn underline(&mut self, col: usize, row: usize, color: Color) {
         let r = self.rect(col, row, 1);
-        let h = (self.cell / 8).max(1);
+        let h = (self.cell / self.glyph_rows()).max(1);
         self.canvas.set_draw_color(color);
         let _ = self.canvas.fill_rect(Rect::new(
             r.x(),
@@ -137,9 +146,15 @@ impl Grid<'_, '_> {
     /// The same, from the machine's other character set if `other`.
     pub fn codes_in(&mut self, col: usize, row: usize, codes: &[u8], fg: Color, other: bool) {
         self.atlas.set_color_mod(fg.r, fg.g, fg.b);
-        let top = if other { 128 } else { 0 };
+        let rows = self.glyph_rows() as i32;
+        let top = if other { 16 * rows } else { 0 };
         for (i, &code) in codes.iter().enumerate() {
-            let src = Rect::new((code as i32 % 16) * 8, top + (code as i32 / 16) * 8, 8, 8);
+            let src = Rect::new(
+                (code as i32 % 16) * 8,
+                top + (code as i32 / 16) * rows,
+                8,
+                rows as u32,
+            );
             let dst = self.rect(col + i, row, 1);
             let _ = self.canvas.copy(self.atlas, src, dst);
         }
