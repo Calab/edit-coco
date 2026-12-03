@@ -71,13 +71,14 @@ pub fn set_from_outline(file: &[u8]) -> Result<Set, String> {
 
 /// The 8-row glyph the 40 and 80 column screens draw from a 12-row one:
 /// the 5 x 7 character sits on rows 1-7 of the 12-row cell, with
-/// descenders to row 9. A character with a descender is cut from rows
-/// 2-9, one without from rows 1-8, so each keeps its shape. (The real
-/// CoCo 3 has its own 8 x 8 font; this stands in for it.)
+/// descenders on rows 8 and 9. Rows 1-7 become rows 0-6, so every character
+/// keeps its height and baseline; a descender gets the one row left (the
+/// 12-row glyph's last, where its tail ends, or its first if that is
+/// empty). (The real CoCo 3 has its own 8 x 8 font; this stands in for it.)
 pub fn crop8(g: &Glyph) -> Glyph {
-    let from = if g[8..].iter().any(|&r| r != 0) { 2 } else { 1 };
     let mut out = [0u8; GLYPH_ROWS];
-    out[..8].copy_from_slice(&g[from..from + 8]);
+    out[..7].copy_from_slice(&g[1..8]);
+    out[7] = if g[9] != 0 { g[9] } else { g[8] };
     out
 }
 
@@ -140,8 +141,12 @@ mod tests {
         let set = set_from_outline(WITH_T).unwrap();
         let a = crop8(&set[b'A' as usize]);
         assert_eq!(&a[..7], &set[b'A' as usize][1..8]);
+        // A descender keeps its baseline, and gets the last row.
         let g = crop8(&set[b'g' as usize]);
-        assert_eq!(&g[..8], &set[b'g' as usize][2..10]);
+        assert_eq!(&g[..7], &set[b'g' as usize][1..8]);
+        assert_eq!(g[7], set[b'g' as usize][9]);
+        let p = crop8(&set[b'p' as usize]);
+        assert_eq!(p[..5], set[b'p' as usize][1..6]);
     }
 
     #[test]
