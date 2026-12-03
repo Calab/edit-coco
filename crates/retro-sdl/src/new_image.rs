@@ -474,6 +474,35 @@ impl NewImagePopup {
         Action::None
     }
 
+    /// The mouse moved with the button held: a drag that began in a text
+    /// box selects its text.
+    pub fn drag(&mut self, x: i32) {
+        let (left, cell) = self.volume_at;
+        let at = line_edit::cell_at(x, left, cell, self.volume.len());
+        line_edit::drag(&self.volume, &mut self.volume_sel, at);
+        let (left, cell) = self.id_at;
+        let at = line_edit::cell_at(x, left, cell, self.volume_id.len());
+        line_edit::drag(&self.volume_id, &mut self.id_sel, at);
+        for f in [Field::Sectors, Field::File] {
+            let at = self
+                .edges
+                .iter()
+                .find(|(g, _)| *g == f)
+                .and_then(|(_, e)| e.at(x));
+            if let (Some(at), Some((text, sel, _))) = (at, self.text_box(f)) {
+                line_edit::drag_string(text, sel, at);
+            }
+        }
+    }
+
+    /// The mouse button came up.
+    pub fn release(&mut self) {
+        self.volume_sel.release();
+        self.id_sel.release();
+        self.sectors_sel.release();
+        self.file_sel.release();
+    }
+
     pub fn click(&mut self, x: i32, y: i32, shift: bool, double: bool) -> Action {
         let Some(&(_, f, op)) = self.hits.iter().find(|(r, ..)| r.contains_point((x, y))) else {
             return Action::None;

@@ -271,6 +271,8 @@ pub struct App {
     pub modifier_repeat: bool,
     /// Selecting text by dragging with the mouse.
     dragging: bool,
+    /// Selecting text by dragging in a Find or Replace box.
+    find_dragging: bool,
     /// The character set changed, so the glyph texture must be rebuilt.
     pub charset_changed: bool,
     /// When the flashing cursor last started its "on" half: at each key
@@ -376,6 +378,7 @@ impl App {
             swallow_text: false,
             modifier_repeat: false,
             dragging: false,
+            find_dragging: false,
             charset_changed: false,
             flash_start: Instant::now(),
         }
@@ -2362,6 +2365,7 @@ impl App {
             if let Some(e) = self.focused_field() {
                 e.click(Pos { line: 0, col }, shift);
             }
+            self.find_dragging = !double;
         } else if field == find_page::Field::LineText {
             if let Some(at) = p.text_offset(field, x) {
                 line_edit::click_string(&self.line_text, &mut self.line_sel, at, shift, double);
@@ -2498,7 +2502,7 @@ impl App {
             match_case: self.match_case,
             match_inverse: self.match_inverse,
             line: &self.line_text,
-            line_sel: self.line_sel,
+            line_sel: self.line_sel.clone(),
             editor_line: self.config.goto_editor_line,
             not_found: self
                 .message
@@ -3503,7 +3507,7 @@ impl App {
             warn_col: self.config.line_warning,
             dir_fixed: self.config.dir_mode == DirMode::Fixed,
             dir_path: &self.config.default_dir,
-            dir_sel: self.dir_sel,
+            dir_sel: self.dir_sel.clone(),
             save_on_exit: self.config.save_on_exit,
             colors: self
                 .sys
@@ -4434,6 +4438,21 @@ impl App {
                     self.swallow_text = true;
                     return false;
                 }
+                // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) undo and redo in the box,
+                // not in the document behind the panel.
+                if in_field && matches!(k, Keycode::Z | Keycode::Y) && !machine_ctrl {
+                    let field_layout = self.field_layout();
+                    let redo = k == Keycode::Y || shift;
+                    if let Some(e) = self.focused_field() {
+                        if redo {
+                            e.redo(&field_layout);
+                        } else {
+                            e.undo(&field_layout);
+                        }
+                    }
+                    self.swallow_text = true;
+                    return false;
+                }
             } else if self.find_key(k, shift, layout) {
                 self.swallow_text = true;
                 return false;
@@ -4778,6 +4797,9 @@ impl App {
             }
             return;
         }
+        if left_held {
+            self.drag_text_boxes(x);
+        }
         if self.dragging && left_held {
             let pos = self.pos_at(x, y, f);
             self.editor.click(pos, true);
@@ -4785,7 +4807,43 @@ impl App {
         }
     }
 
+    /// The mouse moved with the button held: a click that began in a
+    /// plain text box (Line number, Folder, file and volume names) has
+    /// become a drag, so select from the click to here.
+    fn drag_text_boxes(&mut self, x: i32) {
+        if let Some(p) = &self.prefs
+            && let Some(at) = p.text_offset(Field::DirPath, x)
+        {
+            line_edit::drag_string(&self.config.default_dir, &mut self.dir_sel, at);
+        }
+        if let Some(p) = &self.find
+            && let Some(at) = p.text_offset(find_page::Field::LineText, x)
+        {
+            line_edit::drag_string(&self.line_text, &mut self.line_sel, at);
+        }
+        if self.find_dragging
+            && let Some(p) = &self.find
+            && let field = p.focused()
+            && let Some(&(_, r)) = p.fields.iter().find(|(g, _)| *g == field)
+        {
+            let i = usize::from(field == find_page::Field::ReplaceText);
+            let col = self.field_scroll[i] + ((x - r.x()).max(0) / p.cell) as usize;
+            if let Some(e) = self.focused_field() {
+                e.click(Pos { line: 0, col }, true);
+            }
+        }
+        if let Some(p) = &mut self.image_page {
+            p.drag(x);
+        }
+    }
+
     pub fn mouse_up(&mut self, x: i32, y: i32, ctx: &Ctx) {
+        self.dir_sel.release();
+        self.line_sel.release();
+        self.find_dragging = false;
+        if let Some(p) = &mut self.image_page {
+            p.release();
+        }
         if std::mem::take(&mut self.dragging) && !self.editor.has_selection() {
             // A click without a drag selects nothing.
             self.editor.clear_selection();

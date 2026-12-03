@@ -965,6 +965,34 @@ impl ImagePage {
     }
 
     /// A left click; `double` for a double click.
+    /// The mouse moved with the button held: a drag that began in a name
+    /// box selects its text.
+    pub fn drag(&mut self, x: i32) {
+        if let Some(p) = &mut self.new_image {
+            p.drag(x);
+        }
+        if let Some(p) = &mut self.new_dir
+            && let Some((_, left, cell)) = p.name_at
+        {
+            let at = line_edit::cell_at(x, left, cell, p.name.len());
+            line_edit::drag(&p.name, &mut p.sel, at);
+        }
+        let (left, cell) = self.name_at;
+        let at = line_edit::cell_at(x, left, cell, self.name.len());
+        line_edit::drag(&self.name, &mut self.sel, at);
+    }
+
+    /// The mouse button came up.
+    pub fn release(&mut self) {
+        if let Some(p) = &mut self.new_image {
+            p.release();
+        }
+        if let Some(p) = &mut self.new_dir {
+            p.sel.release();
+        }
+        self.sel.release();
+    }
+
     pub fn click(&mut self, x: i32, y: i32, shift: bool, double: bool) -> Action {
         // A pop-up: only it works while it's open.
         if let Some(p) = &mut self.new_image {

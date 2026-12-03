@@ -30,17 +30,34 @@ pub struct Keys {
 pub trait Unit: Copy {
     /// Part of a word, for moving and deleting by words.
     fn is_word(self) -> bool;
+    /// The unit as a number, for the undo history (which holds every kind
+    /// of text alike).
+    fn to_u32(self) -> u32;
+    /// The unit a number from [`Unit::to_u32`] stands for.
+    fn from_u32(n: u32) -> Self;
 }
 
 impl Unit for u8 {
     fn is_word(self) -> bool {
         self.is_ascii_alphanumeric()
     }
+    fn to_u32(self) -> u32 {
+        u32::from(self)
+    }
+    fn from_u32(n: u32) -> Self {
+        n as u8
+    }
 }
 
 impl Unit for char {
     fn is_word(self) -> bool {
         self.is_alphanumeric()
+    }
+    fn to_u32(self) -> u32 {
+        u32::from(self)
+    }
+    fn from_u32(n: u32) -> Self {
+        char::from_u32(n).unwrap_or(' ')
     }
 }
 
@@ -62,12 +79,48 @@ impl<T> Default for Clip<T> {
     }
 }
 
+/// The most changes a box remembers for Ctrl+Z.
+const UNDO_LIMIT: usize = 200;
+
+/// The text and selection at one moment, for undo and redo.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Snap {
+    text: Vec<u32>,
+    cursor: usize,
+    anchor: Option<usize>,
+}
+
+impl Snap {
+    fn new<T: Unit>(text: &[T], sel: &Sel) -> Self {
+        Self {
+            text: text.iter().map(|&c| c.to_u32()).collect(),
+            cursor: sel.cursor,
+            anchor: sel.anchor,
+        }
+    }
+
+    fn same_text(&self, other: &Snap) -> bool {
+        self.text == other.text
+    }
+}
+
 /// Where the cursor is, and the other end of the selection (if there is
-/// one and it isn't empty).
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+/// one and it isn't empty); also the box's undo and redo history, so a
+/// box that wants a fresh start makes a new `Sel` (`Sel::default()` or
+/// [`Sel::at_end`]) whenever it is given new text.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Sel {
     pub cursor: usize,
     pub anchor: Option<usize>,
+    /// The left button went down in the box and is still held: moving the
+    /// mouse stretches the selection (see [`drag`]). The box clears it when
+    /// the button comes up ([`Sel::release`]).
+    pub dragging: bool,
+    undo: Vec<Snap>,
+    redo: Vec<Snap>,
+    /// The last change was a typed character, so the next one joins it
+    /// in the same undo step.
+    typing: bool,
 }
 
 impl Sel {
@@ -75,7 +128,7 @@ impl Sel {
     pub fn at_end(len: usize) -> Self {
         Self {
             cursor: len,
-            anchor: None,
+            ..Self::default()
         }
     }
 
@@ -84,6 +137,37 @@ impl Sel {
         self.anchor
             .filter(|&a| a != self.cursor)
             .map(|a| (a.min(self.cursor), a.max(self.cursor)))
+    }
+
+    /// Put the cursor at `cursor` and select back to `anchor`, keeping the
+    /// undo history.
+    fn set(&mut self, cursor: usize, anchor: Option<usize>) {
+        self.cursor = cursor;
+        self.anchor = anchor;
+    }
+
+    /// The mouse button came up: the drag is over.
+    pub fn release(&mut self) {
+        self.dragging = false;
+    }
+
+    /// Remember `before` as an undo step (joining the last one when
+    /// `join`), and forget anything that could have been redone.
+    fn remember(&mut self, before: Snap, join: bool) {
+        if !join {
+            self.undo.push(before);
+            if self.undo.len() > UNDO_LIMIT {
+                self.undo.remove(0);
+            }
+        }
+        self.redo.clear();
+    }
+
+    fn restore<T: Unit>(&mut self, text: &mut Vec<T>, snap: Snap) {
+        *text = snap.text.iter().map(|&n| T::from_u32(n)).collect();
+        self.cursor = snap.cursor.min(text.len());
+        self.anchor = snap.anchor.map(|a| a.min(text.len()));
+        self.typing = false;
     }
 }
 
@@ -157,16 +241,33 @@ pub fn click<T: Unit>(text: &[T], sel: &mut Sel, at: usize, shift: bool, double:
         while hi < text.len() && text[hi].is_word() == class {
             hi += 1;
         }
-        *sel = Sel {
-            cursor: hi,
-            anchor: Some(lo),
-        };
+        sel.set(hi, Some(lo));
+        sel.dragging = false;
     } else if shift {
         sel.anchor.get_or_insert(sel.cursor.min(text.len()));
         sel.cursor = at;
     } else {
-        *sel = Sel::at_end(at);
+        sel.set(at, None);
+        // The button is down: moving the mouse now selects.
+        sel.dragging = true;
     }
+    sel.typing = false;
+}
+
+/// The mouse moved to character boundary `at` with the button still down
+/// after a click in the box: select from where the click put the cursor.
+pub fn drag<T: Unit>(text: &[T], sel: &mut Sel, at: usize) {
+    if sel.dragging {
+        let at = at.min(text.len());
+        sel.anchor.get_or_insert(sel.cursor.min(text.len()));
+        sel.cursor = at;
+    }
+}
+
+/// `drag` for a box holding a `String`.
+pub fn drag_string(text: &str, sel: &mut Sel, at: usize) {
+    let v: Vec<char> = text.chars().collect();
+    drag(&v, sel, at);
 }
 
 /// Delete the selection, if there is one. Whether there was.
@@ -176,13 +277,24 @@ fn delete_selection<T>(text: &mut Vec<T>, sel: &mut Sel) -> bool {
         return false;
     };
     text.drain(lo..hi);
-    *sel = Sel::at_end(lo);
+    sel.set(lo, None);
     true
 }
 
 /// Type or paste `codes`: they replace the selection, and the ones the
 /// rules refuse (or that won't fit) are left out.
 pub fn insert<T: Unit>(text: &mut Vec<T>, sel: &mut Sel, codes: &[T], rules: &Rules<T>) {
+    let before = Snap::new(text, sel);
+    let single = codes.len() == 1 && sel.range().is_none();
+    let join = single && sel.typing;
+    insert_inner(text, sel, codes, rules);
+    if !before.same_text(&Snap::new(text, sel)) {
+        sel.remember(before, join);
+        sel.typing = single;
+    }
+}
+
+fn insert_inner<T: Unit>(text: &mut Vec<T>, sel: &mut Sel, codes: &[T], rules: &Rules<T>) {
     let codes: Vec<T> = codes.iter().filter_map(|&c| (rules.filter)(c)).collect();
     if codes.is_empty() {
         return;
@@ -198,8 +310,38 @@ pub fn insert<T: Unit>(text: &mut Vec<T>, sel: &mut Sel, codes: &[T], rules: &Ru
     }
 }
 
-/// An editing key. Whether the box used it.
+/// An editing key. Whether the box used it. Ctrl+Z undoes the last
+/// change; Ctrl+Y and Ctrl+Shift+Z redo it.
 pub fn key<T: Unit>(
+    text: &mut Vec<T>,
+    sel: &mut Sel,
+    k: K,
+    keys: Keys,
+    clip: &mut Clip<T>,
+    rules: &Rules<T>,
+) -> bool {
+    let undo = keys.ctrl && !keys.shift && k == K::Z;
+    let redo = keys.ctrl && (k == K::Y || (keys.shift && k == K::Z));
+    if undo || redo {
+        let now = Snap::new(text, sel);
+        let from = if undo { &mut sel.undo } else { &mut sel.redo };
+        if let Some(snap) = from.pop() {
+            let to = if undo { &mut sel.redo } else { &mut sel.undo };
+            to.push(now);
+            sel.restore(text, snap);
+        }
+        return true;
+    }
+    let before = Snap::new(text, sel);
+    let used = key_inner(text, sel, k, keys, clip, rules);
+    if !before.same_text(&Snap::new(text, sel)) {
+        sel.remember(before, false);
+    }
+    sel.typing = false;
+    used
+}
+
+fn key_inner<T: Unit>(
     text: &mut Vec<T>,
     sel: &mut Sel,
     k: K,
@@ -210,10 +352,7 @@ pub fn key<T: Unit>(
     let mac = cfg!(target_os = "macos");
     sel.cursor = sel.cursor.min(text.len());
     if keys.ctrl && k == K::A {
-        *sel = Sel {
-            cursor: text.len(),
-            anchor: Some(0),
-        };
+        sel.set(text.len(), Some(0));
         return true;
     }
     // Copy, cut and paste: Ctrl+C / X / V, and the older Ctrl+Insert,
@@ -233,7 +372,7 @@ pub fn key<T: Unit>(
     }
     if paste {
         if let Some(codes) = clip.paste.take() {
-            insert(text, sel, &codes, rules);
+            insert_inner(text, sel, &codes, rules);
         }
         return true;
     }
@@ -262,7 +401,7 @@ pub fn key<T: Unit>(
                 (_, false) => (cursor, (cursor + 1).min(len)),
             };
             text.drain(lo..hi);
-            *sel = Sel::at_end(lo);
+            sel.set(lo, None);
             return true;
         }
         _ => return false,
@@ -275,9 +414,9 @@ pub fn key<T: Unit>(
         }
         // Left or Right with a selection just collapses it.
         (false, Some((lo, hi))) if moving_by_arrow => {
-            *sel = Sel::at_end(if k == K::LEFT { lo } else { hi });
+            sel.set(if k == K::LEFT { lo } else { hi }, None);
         }
-        (false, _) => *sel = Sel::at_end(target),
+        (false, _) => sel.set(target, None),
     }
     true
 }
@@ -440,7 +579,7 @@ mod tests {
         let mut sel = Sel::at_end(0);
         let text = b"ONE TWO.THREE";
         click(text, &mut sel, 5, false, false);
-        assert_eq!(sel, Sel::at_end(5));
+        assert_eq!((sel.cursor, sel.range()), (5, None));
         click(text, &mut sel, 11, true, false);
         assert_eq!(sel.range(), Some((5, 11)));
         click(text, &mut sel, 5, false, true);
@@ -452,7 +591,7 @@ mod tests {
         assert_eq!(cell_at(-40, 10, 8, 3), 0);
         // A click past the end goes to the end.
         click(text, &mut sel, 99, false, false);
-        assert_eq!(sel, Sel::at_end(13));
+        assert_eq!((sel.cursor, sel.range()), (13, None));
         let edges = Edges::new(vec![(0, 10), (1, 18), (2, 26), (3, 34)]);
         assert_eq!(edges.at(25), Some(2));
         assert_eq!(edges.at(500), Some(3));
@@ -487,6 +626,7 @@ mod tests {
         let mut sel = Sel {
             cursor: 4,
             anchor: Some(2),
+            ..Sel::default()
         };
         let mut clip = Clip::default();
         key(&mut t, &mut sel, K::DELETE, SHIFT, &mut clip, &ANY);
@@ -509,9 +649,67 @@ mod tests {
         let mut sel = Sel {
             cursor: 4,
             anchor: Some(1),
+            ..Sel::default()
         };
         insert(&mut t, &mut sel, b"a9b8", &digits);
         assert_eq!(t, b"1985");
-        assert_eq!(sel, Sel::at_end(3));
+        assert_eq!((sel.cursor, sel.range()), (3, None));
+    }
+
+    #[test]
+    fn ctrl_z_undoes_and_ctrl_y_redoes() {
+        let mut t: Vec<u8> = b"AB".to_vec();
+        let mut sel = Sel::at_end(2);
+        let mut clip = Clip::default();
+        // Typing "CDE" is one step; Backspace another.
+        for c in b"CDE" {
+            insert(&mut t, &mut sel, &[*c], &ANY);
+        }
+        key(&mut t, &mut sel, K::BACKSPACE, PLAIN, &mut clip, &ANY);
+        assert_eq!(t, b"ABCD");
+        key(&mut t, &mut sel, K::Z, CTRL, &mut clip, &ANY);
+        assert_eq!((t.as_slice(), sel.cursor), (&b"ABCDE"[..], 5));
+        key(&mut t, &mut sel, K::Z, CTRL, &mut clip, &ANY);
+        assert_eq!(t, b"AB");
+        key(&mut t, &mut sel, K::Z, CTRL, &mut clip, &ANY);
+        assert_eq!(t, b"AB", "nothing left to undo");
+        key(&mut t, &mut sel, K::Y, CTRL, &mut clip, &ANY);
+        assert_eq!(t, b"ABCDE");
+        let ctrl_shift = Keys {
+            shift: true,
+            ..CTRL
+        };
+        key(&mut t, &mut sel, K::Z, ctrl_shift, &mut clip, &ANY);
+        assert_eq!(t, b"ABCD");
+        // A new change forgets the redo list.
+        insert(&mut t, &mut sel, b"X", &ANY);
+        key(&mut t, &mut sel, K::Y, CTRL, &mut clip, &ANY);
+        assert_eq!(t, b"ABCDX");
+    }
+
+    #[test]
+    fn undo_restores_a_cut_selection() {
+        let (mut t, mut sel, mut clip) = (b"HELLO".to_vec(), Sel::at_end(5), Clip::default());
+        key(&mut t, &mut sel, K::A, CTRL, &mut clip, &ANY);
+        key(&mut t, &mut sel, K::X, CTRL, &mut clip, &ANY);
+        assert!(t.is_empty());
+        key(&mut t, &mut sel, K::Z, CTRL, &mut clip, &ANY);
+        assert_eq!((t.as_slice(), sel.range()), (&b"HELLO"[..], Some((0, 5))));
+    }
+
+    #[test]
+    fn dragging_selects_from_the_click() {
+        let t = b"ABCDEF";
+        let mut sel = Sel::default();
+        drag(t, &mut sel, 4);
+        assert_eq!(sel.range(), None, "no click yet, so no drag");
+        click(t, &mut sel, 1, false, false);
+        drag(t, &mut sel, 4);
+        assert_eq!(sel.range(), Some((1, 4)));
+        drag(t, &mut sel, 0);
+        assert_eq!(sel.range(), Some((0, 1)));
+        sel.release();
+        drag(t, &mut sel, 5);
+        assert_eq!(sel.range(), Some((0, 1)));
     }
 }
