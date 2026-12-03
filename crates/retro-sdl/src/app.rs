@@ -4538,6 +4538,24 @@ impl App {
         }
         let keys = self.edit_keys(m);
         if let Some(p) = &mut self.image_page {
+            // The machine's own Ctrl keys (graphics blocks on the CoCo)
+            // type into the name boxes through the machine's keyboard.
+            let code = k.into_i32();
+            if machine_ctrl && p.in_glyph_box() && (0x20..0x7F).contains(&code) {
+                let input = KeyInput {
+                    key: Key::Control(char::from(code as u8)),
+                    mods: Mods {
+                        shift,
+                        control: true,
+                        attr_key: false,
+                    },
+                };
+                if let EditAction::Insert(c) = self.sys.keyboard.handle(input) {
+                    p.type_codes(&[c]);
+                }
+                self.swallow_text = true;
+                return false;
+            }
             if p.in_glyph_box() {
                 // A box of machine characters: the clipboard goes through
                 // the machine's character set.
