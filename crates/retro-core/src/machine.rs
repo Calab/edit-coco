@@ -121,6 +121,12 @@ pub trait Machine {
         s & 0x7F
     }
 
+    /// Whether a byte written to the screen shows in reverse video (bit 7
+    /// on the Commodores and the Atari). Default: when bit 7 is set.
+    fn screen_code_reversed(&self, s: u8) -> bool {
+        s & 0x80 != 0
+    }
+
     /// The glyph for a code in character set `charset` (not necessarily
     /// the one in use), for previews.
     fn charset_glyph(&self, charset: usize, code: u8) -> Glyph {

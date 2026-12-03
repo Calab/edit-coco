@@ -234,6 +234,8 @@ pub struct App {
     pending_open: Option<Source>,
     /// The hex view, when shown: the row at its top.
     pub hex: Option<usize>,
+    /// The narrow hex view shows the characters instead of the offsets.
+    pub hex_chars: bool,
     pub message: Option<String>,
     pub running: bool,
     pub overlay: Overlay,
@@ -369,6 +371,7 @@ impl App {
             pending_save: None,
             pending_open: None,
             hex: None,
+            hex_chars: false,
             message: None,
             running: true,
             overlay: Overlay::None,

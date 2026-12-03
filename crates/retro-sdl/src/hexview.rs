@@ -45,6 +45,10 @@ impl App {
                 .collect()
         };
         let cols = cols.max(1);
+        // Too narrow for the address, the bytes and the characters (the
+        // 32 column screen): the address and bytes, or the bytes and the
+        // characters, Tab switching between them.
+        let narrow = cols < 5 + per_row * 3 + per_row;
         let mut out = Vec::new();
         let mut push = |codes: Vec<u8>, reversed: Vec<bool>, address: usize| {
             for (i, chunk) in codes.chunks(cols).enumerate() {
@@ -73,12 +77,23 @@ impl App {
         }
         for (n, row) in data.chunks(per_row).enumerate() {
             let at = (load + n * per_row) & 0xFFFF;
-            let mut codes = text(&format!("{at:04X} "));
+            let show_address = !(narrow && self.hex_chars);
+            let show_chars = !narrow || self.hex_chars;
+            let mut codes = if show_address {
+                text(&format!("{at:04X} "))
+            } else {
+                Vec::new()
+            };
             for (i, b) in row.iter().enumerate() {
                 if i > 0 {
                     codes.push(m.space());
                 }
                 codes.extend(text(&format!("{b:02X}")));
+            }
+            if !show_chars {
+                let none = vec![false; codes.len()];
+                push(codes, none, 4);
+                continue;
             }
             // Short last row: the characters stay in their column.
             for _ in row.len()..per_row {
@@ -89,8 +104,8 @@ impl App {
             // would show (the byte is a screen code, not PETSCII).
             let mut reversed = vec![false; codes.len()];
             codes.extend(row.iter().map(|&b| m.code_for_screen_code(b)));
-            reversed.extend(row.iter().map(|&b| b & 0x80 != 0));
-            push(codes, reversed, 4);
+            reversed.extend(row.iter().map(|&b| m.screen_code_reversed(b)));
+            push(codes, reversed, if show_address { 4 } else { 0 });
         }
         out
     }
@@ -149,6 +164,8 @@ impl App {
         let page = f.layout.rows.saturating_sub(1).max(1) as isize;
         match k {
             K::ESCAPE => self.hex = None,
+            // The 32 column screen: offsets or characters.
+            K::TAB => self.hex_chars = !self.hex_chars,
             K::UP => self.hex_scroll(-1, f),
             K::DOWN => self.hex_scroll(1, f),
             K::PAGEUP => self.hex_scroll(-page, f),

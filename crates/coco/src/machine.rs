@@ -168,6 +168,20 @@ impl Machine for Coco {
         (!self.model.vdg).then_some(self.background | self.text << 3)
     }
 
+    /// A byte shows as its own code: printable ASCII, or (32 columns) a
+    /// graphics block; controls are blank.
+    fn code_for_screen_code(&self, s: u8) -> u8 {
+        if (0x20..0x7F).contains(&s) || (self.model.vdg && s >= 0x80) {
+            s
+        } else {
+            b' '
+        }
+    }
+
+    fn screen_code_reversed(&self, _s: u8) -> bool {
+        false
+    }
+
     fn attr_name(&self, attr: u8) -> String {
         let n = palette::RGB8_NAMES;
         format!(
