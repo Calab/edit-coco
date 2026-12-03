@@ -38,6 +38,9 @@ pub struct Cell {
     pub ink: [u8; 3],
     /// Reversed: the ink fills the cell and the glyph shows the paper.
     pub reverse: bool,
+    /// The cell's own background (a CoCo attribute, a graphics block's
+    /// black), drawn under the glyph.
+    pub bg: Option<[u8; 3]>,
     pub underline: bool,
     /// The character set its glyph comes from.
     pub set: usize,
@@ -294,12 +297,21 @@ pub fn pdf(
                 let alike = |c: &Cell| {
                     c.ink == first.ink
                         && c.reverse == first.reverse
+                        && c.bg == first.bg
                         && c.set.min(1) == first.set.min(1)
                 };
                 let end = row[x..]
                     .iter()
                     .position(|c| !alike(c))
                     .map_or(row.len(), |k| x + k);
+                if let Some(bg) = first.bg {
+                    c += &format!(
+                        "{} rg {:.2} {base:.2} {:.2} {size:.2} re f\n",
+                        rgb(bg),
+                        left + x as f32 * cell_w,
+                        (end - x) as f32 * cell_w
+                    );
+                }
                 let hex: String = row[x..end]
                     .iter()
                     .map(|c| format!("{:02X}", c.code))
@@ -572,6 +584,7 @@ mod tests {
                 code,
                 ink: [0, 0, 0],
                 reverse: false,
+                bg: None,
                 underline: false,
                 set: 0,
             })
@@ -603,6 +616,27 @@ mod tests {
         assert!(out.contains("1.000 0.000 0.000 rg BT /G0 10 Tf"));
         assert!(out.contains("0.000 0.000 0.000 rg BT /G1 10 Tf"));
         assert!(out.contains(" 10.00 1.25 re f"));
+    }
+
+    #[test]
+    fn a_cell_background_is_filled_under_its_text() {
+        let mut line = cells(b"AA");
+        for c in &mut line {
+            c.ink = [255, 255, 255];
+            c.bg = Some([0, 0, 255]);
+        }
+        let out = String::from_utf8_lossy(&pdf(
+            &Blank,
+            &[line],
+            "T",
+            "P",
+            &settings(None, 10.0),
+            &Look::MONO,
+        ))
+        .into_owned();
+        // One blue rectangle two cells wide, then the white text.
+        assert!(out.contains("0.000 0.000 1.000 rg "));
+        assert!(out.contains(" 20.00 10.00 re f\n1.000 1.000 1.000 rg BT"));
     }
 
     #[test]

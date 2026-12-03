@@ -3532,6 +3532,7 @@ impl App {
                             code,
                             ink: if i < r.address { address } else { text },
                             reverse,
+                            bg: None,
                             underline: false,
                             set,
                         })
@@ -3542,7 +3543,8 @@ impl App {
         }
         let mut state = attrs::Attr::default();
         let mut out = Vec::new();
-        for line in self.editor.doc.lines() {
+        let doc = &self.editor.doc;
+        for (li, line) in self.editor.doc.lines().iter().enumerate() {
             let (looks, next) = if self.config.act_on_codes {
                 attrs::line_attrs(m, line, state)
             } else {
@@ -3553,12 +3555,34 @@ impl App {
                 layout
                     .visible(line)
                     .into_iter()
-                    .map(|i| Cell {
-                        code: line[i],
-                        ink: ink_of(looks[i], line[i]),
-                        reverse: looks[i].reverse,
-                        underline: looks[i].underline,
-                        set: looks[i].charset.unwrap_or(m.charset()),
+                    .map(|i| {
+                        let mut cell = Cell {
+                            code: line[i],
+                            ink: ink_of(looks[i], line[i]),
+                            reverse: looks[i].reverse,
+                            bg: None,
+                            underline: looks[i].underline,
+                            set: looks[i].charset.unwrap_or(m.charset()),
+                        };
+                        // Cells with colours of their own: a CoCo
+                        // attribute, a graphics block. Monochrome keeps
+                        // the underline and drops the colours.
+                        let own = match doc.attr_line(li).get(i).copied() {
+                            Some(a) if a != 0 => m.attr_look(a).map(|l| (l.fg, l.bg, l.underline)),
+                            _ => None,
+                        }
+                        .or_else(|| {
+                            m.cell_colors(line[i])
+                                .map(|(ink, paper)| (ink, paper, false))
+                        });
+                        if let Some((fg, bg, underline)) = own {
+                            cell.underline = underline;
+                            if colour {
+                                cell.ink = [fg.0, fg.1, fg.2];
+                                cell.bg = Some([bg.0, bg.1, bg.2]);
+                            }
+                        }
+                        cell
                     })
                     .collect(),
             );
