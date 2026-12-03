@@ -13,6 +13,20 @@ the same way wherever the machine allows.
 > [Releases](https://github.com/Calab/edit-coco/releases) page, or build it
 > from source (see [Building](#building)).
 
+## Screenshots
+
+The 32 column screen, with its graphics blocks:
+
+![Edit CoCo in 32 columns](assets/screenshots/edit-coco-32.png)
+
+The 40 column screen, where each character has its own colours:
+
+![Edit CoCo in 40 columns](assets/screenshots/edit-coco-40.png)
+
+The 80 column screen:
+
+![Edit CoCo in 80 columns](assets/screenshots/edit-coco-80.png)
+
 ## Usage
 
 ```
@@ -96,7 +110,7 @@ The introductions in `samples/` are made by `python3 tools/make-intros.py`.
 | `crates/coco` | CoCo specifics: the three screens, fonts, colours, keyboard, BASIC and text files |
 | `apps/edit-coco` | The program, and its disk images (through the coco-disk library) |
 | `tools/fontgen` | Makes icons (and converts pixel fonts to character sets) |
-| `assets/` | The interface font and the HotCoCo fonts |
+| `assets/` | The interface font, the HotCoCo fonts, the icons and the README screenshots |
 | `packaging/` | Release extras: Linux menu entry, .deb and installer, Windows Inno Setup script, macOS app details |
 | `samples/` | Sample files, shipped in every package (Help > Copy Samples) |
 
