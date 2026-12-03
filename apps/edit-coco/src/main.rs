@@ -13,17 +13,30 @@ use coco::{Coco, Model, keyboard::CocoKeyboard, model};
 use retro_sdl::{AppSpec, System, render::Palette};
 
 /// The Open and Save dialogs' file types, one per language.
-const OPEN_FILTERS: &[(&str, &[&str])] = &[("CoCo text", &["TXT", "DAT"])];
+const OPEN_FILTERS: &[(&str, &[&str])] =
+    &[("BASIC programs", &["BAS"]), ("CoCo text", &["TXT", "DAT"])];
 
 /// Help > File Types: the extensions for each language.
 const FILE_TYPES: &[&str] = &[
     "FILE TYPES",
     "",
+    ".BAS  BASIC programs, tokenized as Disk BASIC's SAVE",
+    "      writes them: Color BASIC, Extended Color BASIC",
+    "      and Disk BASIC",
     ".TXT  CoCo text: a carriage return ($0D) ends each",
     "      line",
     ".DAT  The same",
     "",
-    "Anything else opens as text, byte for byte.",
+    "Opening reads a program as LIST shows it. Saving a",
+    "program stores each line as typing it in on the",
+    "machine would: keywords become tokens outside",
+    "strings, REM, ' and DATA; ? is PRINT; lines are",
+    "sorted by number, and a number alone deletes its",
+    "line. Save warns first about lines it can't store",
+    "(no line number). Reopen As picks the BASIC.",
+    "",
+    "Anything else (binaries and data files too) opens",
+    "as text, byte for byte, and saves back unchanged.",
     "",
     "EXPORT AND IMPORT",
     "",
