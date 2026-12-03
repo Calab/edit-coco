@@ -10,7 +10,7 @@ GPL-3.0-or-later.
 `tmp/from-cbm/` holds the Edit CoCo notes and its CLAUDE.md; the Working
 rules below are the same ones.
 
-## Status (2026-12-02)
+Version 0.1.0, pushed and tagged v0.1.0 (CI release built). Builds, runs, and passes
 Version 0.1.0, nothing pushed (no remote yet). Builds, runs, and passes
 fmt / clippy / tests. Done so far (git log has each step):
 - Copied from Edit CBM, renamed (`crates/coco`, `apps/edit-coco`); the old
