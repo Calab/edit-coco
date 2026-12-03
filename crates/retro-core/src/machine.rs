@@ -18,6 +18,10 @@ pub struct FileMeta {
     /// The screen width (columns) a document was made for, if it matters
     /// to the format (a CoCo screen file); 0 if not known.
     pub screen_columns: u8,
+    /// The attribute the screen gives text that has none (see
+    /// [`Machine::attr_default`]), for a format that writes every
+    /// character's attribute; 0 if there is none.
+    pub default_attr: u8,
     /// Per-character attributes read from the file, for the document to
     /// take (one list per line).
     pub attrs: Vec<Vec<u8>>,

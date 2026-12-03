@@ -259,14 +259,30 @@ fn write_sheet(bytes: &[u8], count: usize, path: &str) -> Result<(), String> {
 /// pixels stay square).
 const ICON_SIZES: [u32; 8] = [16, 32, 48, 64, 128, 256, 512, 1024];
 
-/// One glyph filling a `size` x `size` square, as PNG bytes.
-fn icon_png(glyph: &[u8], size: u32, bg: [u8; 3], fg: [u8; 3]) -> Result<Vec<u8>, String> {
-    let scale = size / 8;
+/// One glyph at its own proportions (8 pixels wide, as many rows as it has,
+/// so a 12-row VDG cell is taller than wide) as tall as a `size` x `size`
+/// square, centred, on a square of the border colour.
+fn icon_png(
+    glyph: &[u8],
+    size: u32,
+    bg: [u8; 3],
+    fg: [u8; 3],
+    border: [u8; 3],
+) -> Result<Vec<u8>, String> {
+    let rows = glyph.len() as u32;
+    let cell_w = size * 8 / rows;
+    let x0 = (size - cell_w) / 2;
     let mut img = Vec::with_capacity((size * size * 4) as usize);
     for y in 0..size {
         for x in 0..size {
-            let on = glyph[(y / scale) as usize] & (0x80 >> (x / scale)) != 0;
-            img.extend_from_slice(if on { &fg } else { &bg });
+            let colour = if x < x0 || x >= x0 + cell_w {
+                &border
+            } else {
+                let gx = ((x - x0) * rows / size).min(7);
+                let on = glyph[(y * rows / size) as usize] & (0x80 >> gx) != 0;
+                if on { &fg } else { &bg }
+            };
+            img.extend_from_slice(colour);
             img.push(255);
         }
     }
@@ -286,21 +302,28 @@ fn hex_color(s: &str) -> Result<[u8; 3], String> {
     Ok([(n >> 16) as u8, (n >> 8) as u8, n as u8])
 }
 
-/// `icon <font.bin> <code-hex> <bg> <fg> <out-prefix>`: the glyph for a
-/// code as `<prefix>-<size>.png` for each size, `<prefix>.ico` (16-256)
-/// and `<prefix>.icns` (16-1024).
+/// `icon <glyph-hex> <bg> <fg> <border> <out-prefix>`: the glyph (its
+/// rows as hex bytes, e.g. 00081422223E222200000000 for the CoCo's A)
+/// as `<prefix>-<size>.png` for each size, `<prefix>.ico` (16-256) and
+/// `<prefix>.icns` (16-1024).
 fn icon(args: &[String]) -> Result<(), String> {
-    let font = std::fs::read(&args[0]).map_err(|e| format!("{}: {e}", args[0]))?;
-    let code = usize::from_str_radix(args[1].trim_start_matches("0x"), 16)
-        .map_err(|e| format!("bad code {}: {e}", args[1]))?;
-    let glyph = font
-        .get(code * 8..code * 8 + 8)
-        .ok_or("code past the end of the font")?;
-    let (bg, fg) = (hex_color(&args[2])?, hex_color(&args[3])?);
+    let hex = &args[0];
+    let glyph: Vec<u8> = (0..hex.len() / 2)
+        .map(|i| u8::from_str_radix(&hex[i * 2..i * 2 + 2], 16))
+        .collect::<Result<_, _>>()
+        .map_err(|e| format!("bad glyph {hex}: {e}"))?;
+    if glyph.is_empty() {
+        return Err("no glyph rows".into());
+    }
+    let (bg, fg, border) = (
+        hex_color(&args[1])?,
+        hex_color(&args[2])?,
+        hex_color(&args[3])?,
+    );
     let prefix = &args[4];
     let mut pngs = std::collections::BTreeMap::new();
     for size in ICON_SIZES {
-        let png = icon_png(glyph, size, bg, fg)?;
+        let png = icon_png(&glyph, size, bg, fg, border)?;
         let path = format!("{prefix}-{size}.png");
         std::fs::write(&path, &png).map_err(|e| format!("{path}: {e}"))?;
         pngs.insert(size, png);
@@ -363,8 +386,8 @@ fn main() -> ExitCode {
         Some("icon") if args.len() >= 6 => icon(&args[1..]),
         _ => Err(
             "usage: fontgen info|build <font.ttf> <first-hex> <count> [out.bin] \
-                  [sheet.png]\n       fontgen icon <font.bin> <code-hex> <bg-rrggbb> \
-                  <fg-rrggbb> <out-prefix>"
+                  [sheet.png]\n       fontgen icon <glyph-hex> <bg-rrggbb> \
+                  <fg-rrggbb> <border-rrggbb> <out-prefix>"
                 .into(),
         ),
     };

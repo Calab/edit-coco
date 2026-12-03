@@ -77,6 +77,15 @@ The program is written to `target/release/edit-coco`. SDL2 is compiled from
 source and linked in, so the result doesn't need SDL installed. Until
 coco-disk is released, it is read from `../coco-disk` beside this folder.
 
+The icons in `assets/icons` are the 32 column screen's `A`, drawn from the
+font's 8x12 cell. To make them again:
+
+```
+cargo run -p fontgen -- icon 00081422223E222200000000 30E830 003800 003800 assets/icons/edit-coco
+```
+
+The introductions in `samples/` are made by `python3 tools/make-intros.py`.
+
 ## Project layout
 
 | Path | Contents |

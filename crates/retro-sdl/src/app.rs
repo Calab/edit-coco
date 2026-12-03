@@ -635,8 +635,17 @@ impl App {
         let Some(&(_, bytes)) = self.spec.intros.iter().find(|&&(s, _)| s == id) else {
             return;
         };
+        // Plain text, or a format that recognises it (the CoCo's screens).
         let text = self.sys.machine.text_format();
-        let d = match text.decode(bytes) {
+        let fmt = self
+            .sys
+            .machine
+            .formats()
+            .iter()
+            .copied()
+            .find(|f| !format::same(*f, text) && !f.extensions().is_empty() && f.detect(bytes))
+            .unwrap_or(text);
+        let d = match fmt.decode(bytes) {
             Ok(d) => d,
             Err(e) => {
                 self.message = Some(format!("Can't read the introduction: {e}"));
@@ -645,11 +654,16 @@ impl App {
         };
         let mut doc = Document::from_lines(d.lines, d.final_eol);
         doc.meta = d.meta;
-        self.format = text;
+        let attrs = std::mem::take(&mut doc.meta.attrs);
+        doc.set_attrs(attrs);
+        if let Some(default) = self.sys.machine.attr_default() {
+            doc.use_default_attr(default);
+        }
+        self.format = fmt;
         self.new_editor(doc);
         self.source = None;
         self.message = None;
-        self.import_name = Some(with_extension_like("INTRODUCTION", text.extension()));
+        self.import_name = Some(with_extension_like("INTRODUCTION", fmt.extension()));
     }
 
     /// Help > Copy Samples: the samples go in a folder named for the
@@ -892,6 +906,10 @@ impl App {
                 doc.meta = d.meta;
                 let attrs = std::mem::take(&mut doc.meta.attrs);
                 doc.set_attrs(attrs);
+                // Text in the screen's own colours has no attribute.
+                if let Some(default) = self.sys.machine.attr_default() {
+                    doc.use_default_attr(default);
+                }
                 self.message = None;
                 // Only for a file read as plain text: a tokenized program
                 // has no $9B line ends and may well hold CR or LF bytes.
@@ -1510,6 +1528,7 @@ impl App {
             return;
         }
         self.editor.doc.meta.screen_columns = self.sys.machine.screen_columns() as u8;
+        self.editor.doc.meta.default_attr = self.sys.machine.attr_default().unwrap_or(0);
         let encoded = match save.format.encode(&self.editor.doc) {
             Ok(mut e) => {
                 // A program's lines longer than the machine lets you type

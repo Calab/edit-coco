@@ -105,7 +105,8 @@ impl FileFormat for CocoScreen {
         for (i, line) in doc.lines().iter().enumerate() {
             for (&c, &a) in line.iter().zip(doc.attr_line(i)) {
                 out.push(if c == CR { b' ' } else { c });
-                out.push(a);
+                // Text with no attribute gets the screen's default one.
+                out.push(if a == 0 { doc.meta.default_attr } else { a });
             }
             if i + 1 < doc.line_count() || doc.final_eol {
                 out.push(CR);
@@ -141,6 +142,19 @@ mod tests {
             assert_eq!(back.final_eol, final_eol);
             assert_eq!(back.meta.attrs, vec![vec![0, 0x4A], vec![], vec![0x4A, 0]]);
         }
+    }
+
+    #[test]
+    fn text_without_attributes_gets_the_default_one() {
+        let mut d = doc(&["AB"], true);
+        d.meta.default_attr = 0x10;
+        d.set_attr_range(Pos { line: 0, col: 1 }, Pos { line: 0, col: 2 }, 0x2A);
+        let bytes = CocoScreen.encode(&d).unwrap().bytes;
+        assert_eq!(&bytes[4..], b"A\x10B\x2A\x0D");
+        let mut back = Document::from_lines(CocoScreen.decode(&bytes).unwrap().lines, true);
+        back.set_attrs(CocoScreen.decode(&bytes).unwrap().meta.attrs);
+        back.use_default_attr(0x10);
+        assert_eq!(back.attr_line(0), [0, 0x2A]);
     }
 
     #[test]

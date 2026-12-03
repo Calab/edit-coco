@@ -107,6 +107,16 @@ impl Document {
         }
     }
 
+    /// Characters whose attribute is `default` get none (0): they take
+    /// the screen's own colours, whatever those are now.
+    pub fn use_default_attr(&mut self, default: u8) {
+        for l in &mut self.attrs {
+            for a in l.iter_mut().filter(|a| **a == default) {
+                *a = 0;
+            }
+        }
+    }
+
     /// Set the attribute of the characters between two positions.
     pub fn set_attr_range(&mut self, a: Pos, b: Pos, attr: u8) {
         self.touch();

@@ -258,18 +258,9 @@ fn system(model: &'static Model) -> System {
 /// Each system's introduction (the files in `samples/`), embedded so every
 /// package has them: Help > Introduction, and the first run's.
 const INTROS: &[(&str, &[u8])] = &[
-    (
-        "coco32",
-        include_bytes!("../../../samples/Introduction.TXT"),
-    ),
-    (
-        "coco40",
-        include_bytes!("../../../samples/Introduction.TXT"),
-    ),
-    (
-        "coco80",
-        include_bytes!("../../../samples/Introduction.TXT"),
-    ),
+    ("coco32", include_bytes!("../../../samples/Intro-32.txt")),
+    ("coco40", include_bytes!("../../../samples/Intro-40.scr")),
+    ("coco80", include_bytes!("../../../samples/Intro-80.scr")),
 ];
 
 fn main() -> ExitCode {
