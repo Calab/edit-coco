@@ -13,7 +13,7 @@ retro-core = { path = "../../crates/retro-core" }
 retro-sdl = { path = "../../crates/retro-sdl" }
 # Disk images (RS-DOS, OS-9, DragonDOS) for the Image Manager. The tag pins
 # the release; change it when coco-disk is released again.
-coco-disk = { git = "https://github.com/Calab/coco-disk", tag = "v0.2.0" }
+coco-disk = { git = "https://github.com/Calab/coco-disk", tag = "v0.2.1" }
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"

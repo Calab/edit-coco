@@ -103,9 +103,8 @@ fn volume(vol: Volume) -> DiskResult<Box<dyn DiskVolume>> {
             vol.file_system().name()
         ))),
         _ => {
-            let mut vol = vol;
-            // Names are typed in capitals, as BASIC does.
-            vol.set_auto_uppercase(true);
+            // Names are kept as typed: lower case is a different character
+            // on the disk, as Disk BASIC treats it.
             Ok(Box::new(CocoVolume(vol)))
         }
     }
@@ -324,12 +323,13 @@ impl DiskVolume for CocoVolume {
         self.0.check_name(name).map_err(error)
     }
 
-    /// Printable ASCII, letters in capitals, but not the characters no
-    /// name can have.
+    /// Printable ASCII (lower case too), but not the characters no
+    /// name can have; and the graphics blocks, which names on real disks
+    /// have.
     fn name_char(&self, code: u8) -> Option<u8> {
         match code {
             b':' | b'/' | b'\\' | b'*' | b'?' | b'"' => None,
-            0x21..=0x7E => Some(code.to_ascii_uppercase()),
+            0x21..=0x7E | 0x80..=0xFF => Some(code),
             _ => None,
         }
     }
@@ -401,6 +401,17 @@ mod tests {
         back.write(&p(&["BACK.TXT"]), b"B", false, None, 1).unwrap();
         let front = CocoDisks.open_side(&back.to_bytes(), 0).unwrap();
         assert_eq!(front.list(&[]).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn names_may_hold_graphics_blocks() {
+        let mut vol = new_disk(0, 0);
+        assert_eq!(vol.name_char(0xC5), Some(0xC5));
+        assert_eq!(vol.name_char(b'a'), Some(b'a'));
+        assert_eq!(vol.name_char(0x0D), None);
+        let name = [b'G', 0x8F, 0xFF, b'.', b'D', b'A', b'T'];
+        vol.write(&[name.to_vec()], b"x", false, None, 1).unwrap();
+        assert_eq!(vol.list(&[]).unwrap()[0].name, name);
     }
 
     #[test]
