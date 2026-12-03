@@ -71,6 +71,8 @@ pub enum Purpose {
     SwitchSystem,
     /// A disk image holds two disks: Side 0 / Side 1 / Cancel.
     ChooseSide,
+    /// Text with attributes is being saved as text: .SCR / .TXT / Cancel.
+    KeepAttributes,
 }
 
 pub struct Dialog {
@@ -152,6 +154,22 @@ impl Dialog {
     }
 
     /// Buttons: 0 = Side 0, 1 = Side 1, 2 = Cancel.
+    pub fn keep_attributes(name: &str) -> Self {
+        Self {
+            purpose: Purpose::KeepAttributes,
+            title: "Keep the attributes?".into(),
+            text: format!(
+                "{name} has character attributes (colours, underline, flash).\n\
+                 A text file can't hold them. Save as a .SCR screen file to keep\n\
+                 them, or as text and lose them."
+            ),
+            buttons: vec!["Save as .SCR", "Save as text", "Cancel"],
+            focus: 0,
+            cancel: 2,
+            button_rects: Vec::new(),
+        }
+    }
+
     pub fn choose_side(image: &str) -> Self {
         Self {
             purpose: Purpose::ChooseSide,

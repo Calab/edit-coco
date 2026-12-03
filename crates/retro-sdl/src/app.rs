@@ -62,6 +62,8 @@ struct PendingSave {
     overwrite: bool,
     /// The user agreed to save a program too big for its memory.
     too_big_ok: bool,
+    /// The user agreed to save text without its character attributes.
+    attrs_ok: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -885,6 +887,8 @@ impl App {
                 };
                 let mut doc = Document::from_lines(d.lines, d.final_eol);
                 doc.meta = d.meta;
+                let attrs = std::mem::take(&mut doc.meta.attrs);
+                doc.set_attrs(attrs);
                 self.message = None;
                 // Only for a file read as plain text: a tokenized program
                 // has no $9B line ends and may well hold CR or LF bytes.
@@ -1236,6 +1240,7 @@ impl App {
                 confirmed: false,
                 overwrite: false,
                 too_big_ok: false,
+                attrs_ok: false,
             }),
             (FileJobKind::Export(kind), Some(path)) => self.export_to(&path, kind),
             (_, None) => {} // cancelled
@@ -1338,6 +1343,7 @@ impl App {
                 confirmed: false,
                 overwrite: false,
                 too_big_ok: false,
+                attrs_ok: false,
             }),
             _ => self.start_file_job(FileJobKind::SaveAs { then }),
         }
@@ -1402,6 +1408,7 @@ impl App {
                     confirmed: false,
                     overwrite: false,
                     too_big_ok: false,
+                    attrs_ok: false,
                 });
                 return;
             }
@@ -1424,6 +1431,7 @@ impl App {
             confirmed: false,
             overwrite: false,
             too_big_ok: false,
+            attrs_ok: false,
         };
         if uses(&text) {
             return self.save_to(pending(text));
@@ -1479,6 +1487,26 @@ impl App {
             self.pending_save = Some(save);
             return;
         }
+        // Text can't hold attributes: keep them in a screen file, or lose
+        // them.
+        let screen = self
+            .sys
+            .machine
+            .formats()
+            .iter()
+            .copied()
+            .find(|f| f.extension() == "SCR" && f.can_encode());
+        if !save.attrs_ok
+            && self.sys.machine.attr_default().is_some()
+            && self.editor.doc.has_attrs()
+            && format::same(save.format, self.sys.machine.text_format())
+            && screen.is_some()
+        {
+            self.dialog = Some(Dialog::keep_attributes(&save.target.name()));
+            self.pending_save = Some(save);
+            return;
+        }
+        self.editor.doc.meta.screen_columns = self.sys.machine.screen_columns() as u8;
         let encoded = match save.format.encode(&self.editor.doc) {
             Ok(mut e) => {
                 // A program's lines longer than the machine lets you type
@@ -1801,6 +1829,29 @@ impl App {
                     self.start_file_job(FileJobKind::Export(kind));
                 }
             }
+            Purpose::KeepAttributes => {
+                if let Some(mut save) = self.pending_save.take() {
+                    let screen = self
+                        .sys
+                        .machine
+                        .formats()
+                        .iter()
+                        .copied()
+                        .find(|f| f.extension() == "SCR" && f.can_encode());
+                    match (button, screen) {
+                        (0, Some(f)) => {
+                            save.target = save.target.with_extension(f.extension());
+                            save.format = f;
+                            self.save_to(save);
+                        }
+                        (1, _) => {
+                            save.attrs_ok = true;
+                            self.save_to(save);
+                        }
+                        _ => {}
+                    }
+                }
+            }
             Purpose::ChooseSide => {
                 if let Some(image) = self.pending_side.take()
                     && button < 2
@@ -1877,6 +1928,7 @@ impl App {
             confirmed: false,
             overwrite: false,
             too_big_ok: false,
+            attrs_ok: false,
         });
     }
 
@@ -4331,6 +4383,13 @@ impl App {
         }
         if action != EditAction::None {
             self.message = None;
+        }
+        if matches!(action, EditAction::Attr(_)) && !self.format.supports_attributes() {
+            self.message = Some(format!(
+                "{} programs have no attributes",
+                self.format.name()
+            ));
+            return true;
         }
         self.editor
             .apply(action, layout, self.sys.machine.as_ref(), input.mods.shift);

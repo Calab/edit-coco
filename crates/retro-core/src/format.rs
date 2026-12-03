@@ -85,6 +85,12 @@ pub trait FileFormat: Sync {
         ""
     }
 
+    /// Whether documents in this format can have character attributes
+    /// (the CoCo's 40 and 80 columns). A tokenized program can't.
+    fn supports_attributes(&self) -> bool {
+        true
+    }
+
     /// Whether [`FileFormat::encode`] is available.
     fn can_encode(&self) -> bool {
         false

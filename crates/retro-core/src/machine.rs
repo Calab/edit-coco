@@ -15,6 +15,12 @@ pub struct FileMeta {
     /// The program's length in the file it was read from (without the
     /// load address and trailer), to tell whether the trailer moves.
     pub program_len: usize,
+    /// The screen width (columns) a document was made for, if it matters
+    /// to the format (a CoCo screen file); 0 if not known.
+    pub screen_columns: u8,
+    /// Per-character attributes read from the file, for the document to
+    /// take (one list per line).
+    pub attrs: Vec<Vec<u8>>,
 }
 
 /// Result of decoding a file from disk.

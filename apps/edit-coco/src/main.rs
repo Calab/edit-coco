@@ -15,8 +15,11 @@ use coco::{Coco, Model, keyboard::CocoKeyboard, model};
 use retro_sdl::{AppSpec, System, render::Palette};
 
 /// The Open and Save dialogs' file types, one per language.
-const OPEN_FILTERS: &[(&str, &[&str])] =
-    &[("BASIC programs", &["BAS"]), ("CoCo text", &["TXT", "DAT"])];
+const OPEN_FILTERS: &[(&str, &[&str])] = &[
+    ("BASIC programs", &["BAS"]),
+    ("CoCo text", &["TXT", "DAT"]),
+    ("CoCo screens", &["SCR"]),
+];
 
 /// Help > File Types: the extensions for each language.
 const FILE_TYPES: &[&str] = &[
@@ -28,6 +31,11 @@ const FILE_TYPES: &[&str] = &[
     ".TXT  CoCo text: a carriage return ($0D) ends each",
     "      line",
     ".DAT  The same",
+    ".SCR  A 40 or 80 column document with its attributes",
+    "      (colours, underline, flash): SCR, the width, then",
+    "      each character and its attribute byte, a $0D",
+    "      ending each line. Save asks for it when text has",
+    "      attributes; Save as text drops them",
     "",
     "Opening reads a program as LIST shows it. Saving a",
     "program stores each line as typing it in on the",

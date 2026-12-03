@@ -26,6 +26,36 @@ impl Source {
         }
     }
 
+    /// The same place with another extension on the name (the new one in
+    /// the case of the old).
+    pub fn with_extension(&self, ext: &str) -> Source {
+        let swap = |name: &str| -> String {
+            let (stem, old) = name.rsplit_once('.').unwrap_or((name, ""));
+            let ext = if old.chars().any(|c| c.is_ascii_lowercase()) {
+                ext.to_ascii_lowercase()
+            } else {
+                ext.to_ascii_uppercase()
+            };
+            format!("{stem}.{ext}")
+        };
+        match self {
+            Source::File(p) => {
+                let name = p.file_name().map(|n| n.to_string_lossy().into_owned());
+                Source::File(p.with_file_name(swap(&name.unwrap_or_default())))
+            }
+            Source::Image { image, path } => {
+                let mut path = path.clone();
+                if let Some(last) = path.last_mut() {
+                    *last = swap(&String::from_utf8_lossy(last)).into_bytes();
+                }
+                Source::Image {
+                    image: image.clone(),
+                    path,
+                }
+            }
+        }
+    }
+
     /// The document's own name: the file's, or (in an image) the name of
     /// the file on the disk.
     pub fn name(&self) -> String {

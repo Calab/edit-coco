@@ -7,6 +7,7 @@ pub mod keyboard;
 pub mod machine;
 pub mod model;
 pub mod palette;
+pub mod screen;
 pub mod text;
 
 pub use machine::Coco;
@@ -29,5 +30,6 @@ pub static FORMATS: &[&dyn FileFormat] = &[
         dialect: &basic::DISK_BASIC,
         memory: &basic::EXTENDED_MEMORY,
     },
+    &screen::CocoScreen,
     &text::CocoText,
 ];

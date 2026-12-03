@@ -394,6 +394,7 @@ pub fn decode(d: &Dialect, bytes: &[u8]) -> Result<Decoded, String> {
             load_address: Some(p.start),
             trailer: Vec::new(),
             program_len: p.len,
+            ..FileMeta::default()
         },
     })
 }
@@ -524,6 +525,10 @@ impl FileFormat for CocoBasic {
 
     fn disk_file_type(&self) -> &'static str {
         "BAS"
+    }
+
+    fn supports_attributes(&self) -> bool {
+        false
     }
 
     fn can_encode(&self) -> bool {
