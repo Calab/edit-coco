@@ -60,6 +60,11 @@ fn stops_at_the_screen_edge_then_wraps_on() {
     assert_eq!(e.free_offset(), (0, 38));
     press(&mut e, &l, &m, EditAction::MoveRight, 1);
     assert_eq!(e.doc.cursor(), Pos { line: 1, col: 0 });
+    // Left goes to the real end of the line before, not back to the old
+    // empty-space spot.
+    press(&mut e, &l, &m, EditAction::MoveLeft, 1);
+    assert_eq!(e.doc.cursor(), Pos { line: 0, col: 1 });
+    assert_eq!(e.free_offset(), (0, 0));
 }
 
 #[test]

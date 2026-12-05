@@ -294,6 +294,11 @@ pub struct App {
     pub modifier_repeat: bool,
     /// Selecting text by dragging with the mouse.
     dragging: bool,
+    /// The cell (screen row, column) the press that began the drag was in:
+    /// the mouse has to leave it before the drag selects anything, so a
+    /// click never turns into a drag (which would put the cursor back at the
+    /// end of the line instead of where it was clicked).
+    drag_cell: Option<(usize, usize)>,
     /// Selecting text by dragging in a Find or Replace box.
     find_dragging: bool,
     /// The character set changed, so the glyph texture must be rebuilt.
@@ -406,6 +411,7 @@ impl App {
             swallow_text: false,
             modifier_repeat: false,
             dragging: false,
+            drag_cell: None,
             find_dragging: false,
             charset_changed: false,
             flash_start: Instant::now(),
@@ -5115,6 +5121,7 @@ impl App {
                 self.editor.begin_drag();
             }
             self.dragging = true;
+            self.drag_cell = Some((row, col));
         }
     }
 
@@ -5177,6 +5184,11 @@ impl App {
             self.drag_text_boxes(x);
         }
         if self.dragging && left_held {
+            // Still in the cell that was pressed: not a drag yet.
+            if self.drag_cell == Some(self.screen_at(x, y, f)) {
+                return;
+            }
+            self.drag_cell = None;
             let pos = self.pos_at(x, y, f);
             self.editor.click(pos, true);
             self.editor.scroll_to_cursor(&f.layout);
@@ -5220,6 +5232,7 @@ impl App {
         if let Some(p) = &mut self.image_page {
             p.release();
         }
+        self.drag_cell = None;
         if std::mem::take(&mut self.dragging) && !self.editor.has_selection() {
             // A click without a drag selects nothing.
             self.editor.clear_selection();

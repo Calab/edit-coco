@@ -476,6 +476,11 @@ impl Editor {
             self.scroll_to_cursor(layout);
             return true;
         }
+        // An ordinary Left/Right move leaves any old empty-space spot
+        // behind (else moving back onto its position would bring it back).
+        if matches!(action, MoveLeft | MoveRight) {
+            self.free = Option::None;
+        }
 
         let vertical = matches!(action, MoveUp | MoveDown | PageUp | PageDown);
         if vertical {
