@@ -175,6 +175,11 @@ pub struct Ctx<'a> {
 
 pub struct App {
     pub spec: AppSpec,
+    /// What the last Copy or Cut put on the system clipboard (its text) and
+    /// the attributes that went with it. Paste uses the attributes only
+    /// while the clipboard still holds exactly that text, so text from
+    /// anywhere else pastes plain.
+    clip_attrs: Option<(String, Vec<Vec<u8>>)>,
     /// The file type Save to Image chose for the save in progress.
     image_file_type: Option<&'static str>,
     /// The system this window shows.
@@ -233,6 +238,9 @@ pub struct App {
     pub format: &'static dyn FileFormat,
     /// A save waiting for an answer in a dialog.
     pending_save: Option<PendingSave>,
+    /// The attribute change waiting for the answer to "change to .SCR?":
+    /// applied on Change, dropped on Keep as text.
+    pending_attr: Option<(EditAction, bool, Layout)>,
     /// A file waiting for the answer to "Switch system?".
     pending_open: Option<Source>,
     /// The hex view, when shown: the row at its top.
@@ -340,6 +348,7 @@ impl App {
         );
         Self {
             spec,
+            clip_attrs: None,
             image_file_type: None,
             sys,
             spare,
@@ -368,6 +377,7 @@ impl App {
             dir_sel: Sel::default(),
             format,
             pending_save: None,
+            pending_attr: None,
             pending_open: None,
             hex: None,
             hex_chars: false,
@@ -622,6 +632,38 @@ impl App {
         self.import_name = None;
         self.disk_stamp = None;
         self.image_copy = None;
+        self.pending_attr = None;
+    }
+
+    /// The machine's screen format (text with attributes), if it has one.
+    fn screen_format(&self) -> Option<&'static dyn FileFormat> {
+        self.sys
+            .machine
+            .formats()
+            .iter()
+            .copied()
+            .find(|f| f.extension() == "SCR" && f.can_encode())
+    }
+
+    /// The extension Save suggests for this document: its format's, or
+    /// the screen format's if it is text that has attributes.
+    fn save_extension(&self) -> &'static str {
+        let text = self.sys.machine.text_format();
+        let format = if self.format.can_encode() {
+            self.format
+        } else {
+            text
+        };
+        match self.screen_format() {
+            Some(s)
+                if format::same(format, text)
+                    && self.sys.machine.attr_default().is_some()
+                    && self.editor.doc.has_attrs() =>
+            {
+                s.extension()
+            }
+            _ => format.extension(),
+        }
     }
 
     // ----- files -------------------------------------------------------------
@@ -1335,10 +1377,23 @@ impl App {
     /// The name Save As suggests: the current name, with the text format's
     /// extension if the document's own format can't be written.
     fn save_name(&self) -> String {
-        if self.format.can_encode() {
+        let name = if self.format.can_encode() {
             self.file_name()
         } else {
             self.listing_name()
+        };
+        // No extension yet (a new document): the format's own.
+        let ext = self.save_extension();
+        let name = if Path::new(&name).extension().is_none() {
+            with_extension_like(&name, ext)
+        } else {
+            name
+        };
+        // Text with attributes goes into a screen file.
+        if ext == "SCR" && self.format.extension() != "SCR" {
+            with_extension_like(&name, ext)
+        } else {
+            name
         }
     }
 
@@ -1870,6 +1925,23 @@ impl App {
                             self.save_to(save);
                         }
                         _ => {}
+                    }
+                }
+            }
+            Purpose::AttributesInText => {
+                let pending = self.pending_attr.take();
+                if button == 0
+                    && let Some(screen) = self.screen_format()
+                {
+                    // The document is a screen file now: Save asks for a
+                    // name, suggesting the same one with .SCR.
+                    let name = with_extension_like(&self.file_name(), screen.extension());
+                    self.format = screen;
+                    self.source = None;
+                    self.import_name = Some(name);
+                    if let Some((action, shift, layout)) = pending {
+                        self.editor
+                            .apply(action, &layout, self.sys.machine.as_ref(), shift);
                     }
                 }
             }
@@ -3660,6 +3732,7 @@ impl App {
             system: self.sys.machine.name(),
             native: self.config.wrap == WrapMode::Native,
             native_label: format!("{} columns", self.sys.machine.screen_columns()),
+            free_cursor: self.config.free_cursor,
             line_numbers: self.config.line_numbers,
             scale: self.config.scale,
             charsets: self.sys.machine.charsets(),
@@ -3752,6 +3825,7 @@ impl App {
             (Field::MachineOption(n), Op::Choose(i)) => self.set_machine_option(n, i),
             (Field::RightAlt, Op::Choose(i)) => self.config.right_alt_attr = i == 0,
             (Field::LeftControl, Op::Choose(i)) => self.config.left_control = i == 0,
+            (Field::FreeCursor, Op::Toggle) => self.config.free_cursor = !self.config.free_cursor,
             (Field::LineNumbers, Op::Toggle) => {
                 self.config.line_numbers = !self.config.line_numbers
             }
@@ -3985,6 +4059,7 @@ impl App {
         let checked = match c {
             ToggleWrap => Some(self.config.wrap == WrapMode::Native),
             ToggleLineNumbers => Some(self.config.line_numbers),
+            ToggleFreeCursor => Some(self.config.free_cursor),
             ToggleHex => Some(self.hex.is_some()),
             SelectSystem(n) => Some(
                 self.system_list
@@ -4100,6 +4175,7 @@ impl App {
             }
             Cut | Copy => {
                 let text = self.copy_text();
+                let attrs = self.editor.copy_attrs();
                 if c == Cut {
                     self.editor.cut(layout);
                 }
@@ -4108,13 +4184,34 @@ impl App {
                     if let Err(e) = ctx.clipboard.set_clipboard_text(&s) {
                         self.message = Some(format!("Clipboard error: {e}"));
                     }
+                    // Keep the attributes only if they line up with the text.
+                    self.clip_attrs = attrs
+                        .filter(|a| {
+                            a.len() == lines.len()
+                                && a.iter().zip(&lines).all(|(x, l)| x.len() == l.len())
+                                && a.iter().flatten().any(|&v| v != 0)
+                        })
+                        .map(|a| (s, a));
                 }
             }
             Paste => match ctx.clipboard.clipboard_text() {
                 Ok(s) => {
                     let (lines, skipped) = clipboard::from_text(&s, self.sys.machine.as_ref());
+                    let attrs = self
+                        .clip_attrs
+                        .as_ref()
+                        .filter(|(t, _)| *t == s)
+                        .map(|(_, a)| a.clone());
                     let lines = self.keep_look_after(lines);
-                    self.editor.paste(&lines, layout);
+                    // Attributes only if nothing was added or left out.
+                    let attrs = attrs.filter(|a| {
+                        skipped == 0
+                            && a.len() == lines.len()
+                            && a.iter().zip(&lines).all(|(x, l)| x.len() == l.len())
+                    });
+                    self.editor.space = self.sys.machine.space();
+                    self.editor
+                        .paste_with_attrs(&lines, attrs.as_deref(), layout);
                     self.message = (skipped > 0).then(|| {
                         format!(
                             "{skipped} character(s) have no {} equivalent and were left out",
@@ -4133,6 +4230,17 @@ impl App {
                         "Line numbers shown"
                     } else {
                         "Line numbers hidden"
+                    }
+                    .into(),
+                );
+            }
+            ToggleFreeCursor => {
+                self.config.free_cursor = !self.config.free_cursor;
+                self.message = Some(
+                    if self.config.free_cursor {
+                        "Free cursor on: it can go into empty space"
+                    } else {
+                        "Free cursor off"
                     }
                     .into(),
                 );
@@ -4374,7 +4482,14 @@ impl App {
 
     /// Typed text (from the OS keyboard layout). Returns true if it
     /// typed anything (and so should click).
+    /// The editor's free cursor follows the setting (and is off in the
+    /// hex view).
+    fn sync_free_cursor(&mut self) {
+        self.editor.free_cursor = self.config.free_cursor && self.hex.is_none();
+    }
+
     pub fn text_input(&mut self, text: &str, held: Mod, layout: &Layout) -> bool {
+        self.sync_free_cursor();
         if std::mem::take(&mut self.swallow_text)
             || self.menu.is_open()
             || self.dialog.is_some()
@@ -4424,6 +4539,7 @@ impl App {
     /// Send a key to the machine's keyboard rules and apply the result.
     /// Returns false if the key means nothing to the machine.
     fn machine_key(&mut self, input: KeyInput, layout: &Layout) -> bool {
+        self.sync_free_cursor();
         let action = self.sys.keyboard.handle(input);
         // Typing in a Find panel field: the one-line editing keys only.
         let field_layout = self.field_layout();
@@ -4463,6 +4579,20 @@ impl App {
         if action != EditAction::None {
             self.message = None;
         }
+        if matches!(action, EditAction::Attr(_))
+            && self.format.supports_attributes()
+            && format::same(self.format, self.sys.machine.text_format())
+            && self.sys.machine.attr_default().is_some()
+            && let Some(screen) = self.screen_format()
+        {
+            // Not applied unless the document changes to the screen format.
+            self.pending_attr = Some((action, input.mods.shift, *layout));
+            self.dialog = Some(Dialog::attributes_in_text(
+                self.format.extension(),
+                screen.extension(),
+            ));
+            return true;
+        }
         if matches!(action, EditAction::Attr(_)) && !self.format.supports_attributes() {
             self.message = Some(format!(
                 "{} programs have no attributes",
@@ -4481,6 +4611,7 @@ impl App {
     /// Handle a key press.
     /// Returns true if it should click.
     pub fn key_down(&mut self, k: Keycode, m: Mod, ctx: &Ctx) -> bool {
+        self.sync_free_cursor();
         self.swallow_text = false;
         // The number pad is a second set of cursor keys when NumLock is off,
         // or when Shift is held with NumLock on (the standard PC rule). In
@@ -4897,7 +5028,19 @@ impl App {
             .position_at(&self.editor.doc, abs, col.max(0) as usize)
     }
 
+    /// Screen row (from the top of the document) and column under pixel
+    /// (x, y), for a click in the text area.
+    fn screen_at(&self, x: i32, y: i32, f: &Frame) -> (usize, usize) {
+        let col = (x - f.origin_x).div_euclid(f.cell_w as i32) - f.layout.left_margin as i32;
+        let row = (y - f.text_top).div_euclid(f.cell as i32);
+        (
+            (self.editor.top as i32 + row).max(0) as usize,
+            col.max(0) as usize,
+        )
+    }
+
     pub fn mouse_down(&mut self, x: i32, y: i32, shift: bool, clicks: u8, f: &Frame) {
+        self.sync_free_cursor();
         if self.file_job.is_some() {
             return;
         }
@@ -4966,8 +5109,8 @@ impl App {
             return;
         }
         if y >= f.text_top && y < f.status_top {
-            let pos = self.pos_at(x, y, f);
-            self.editor.click(pos, shift);
+            let (row, col) = self.screen_at(x, y, f);
+            self.editor.click_screen(&f.layout, row, col, shift);
             if !shift {
                 self.editor.begin_drag();
             }
@@ -4998,7 +5141,9 @@ impl App {
             .selection()
             .is_some_and(|(a, b)| pos >= a && pos <= b);
         if !in_selection {
-            self.editor.click(pos, false);
+            self.sync_free_cursor();
+            let (row, col) = self.screen_at(x, y, f);
+            self.editor.click_screen(&f.layout, row, col, false);
         }
         self.menu.context = Some((x, y));
     }

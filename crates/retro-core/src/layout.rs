@@ -190,23 +190,37 @@ impl Layout {
     /// Document position shown at absolute screen row `row`, column `x`.
     /// Clamps to the end of the line, or of the document.
     pub fn position_at(&self, doc: &Document, row: usize, x: usize) -> Pos {
+        self.position_at_free(doc, row, x).0
+    }
+
+    /// Like [`Layout::position_at`], and how many columns past the end of
+    /// the line the point is (0 unless it is in the empty space after the
+    /// line's last character, on its last row).
+    pub fn position_at_free(&self, doc: &Document, row: usize, x: usize) -> (Pos, usize) {
         let mut remaining = row;
         for (i, l) in doc.lines().iter().enumerate() {
             let rows = self.line_rows(l);
             if remaining < rows {
                 let x = remaining * self.text_cols + x.min(self.text_cols - 1);
-                return Pos {
-                    line: i,
-                    col: self.byte_col(l, x),
-                };
+                let pad = x.saturating_sub(self.visible_len(l));
+                return (
+                    Pos {
+                        line: i,
+                        col: self.byte_col(l, x),
+                    },
+                    pad,
+                );
             }
             remaining -= rows;
         }
         let last = doc.line_count() - 1;
-        Pos {
-            line: last,
-            col: doc.line(last).len(),
-        }
+        (
+            Pos {
+                line: last,
+                col: doc.line(last).len(),
+            },
+            0,
+        )
     }
 
     /// Cursor position `delta` screen rows away, aiming for column `want_x`.

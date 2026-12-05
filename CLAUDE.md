@@ -66,6 +66,17 @@ fmt / clippy / tests. Done so far (git log has each step):
   right Alt is the attribute key (`right_alt = attr|altgr`, Alt+Shift
   only keeps Windows from taking it for the language hotkey).
 
+- Copy/Cut/Paste inside the editor keep attributes (`App::clip_attrs`, used
+  only while the clipboard text is unchanged). Free cursor (View > Free
+  Cursor, `free_cursor`, default off, also in Preferences, any width mode): the cursor goes into
+  empty space past a line's end or below the last line (`Editor::free`,
+  `click_screen`); spaces/blank lines are added only when typing, Enter,
+  Tab or paste (`Editor::realize`). Tests: `crates/coco/tests/free_cursor.rs`.
+
+- Save As suggests `Untitled.TXT` (or .SCR with attributes). The first attribute in a text
+  document asks "change to SCR?" (`Purpose::AttributesInText`, `pending_attr`); the
+  status bar shows the format and its extension.
+
 ## To do
 1. coco-disk 0.2.1 is on crates.io. README screenshots (Steve).
 2. `retro_core::attrs` (colour/reverse control codes) is unused by the

@@ -209,6 +209,34 @@ impl Document {
         out
     }
 
+    /// The attribute bytes between two positions, shaped like
+    /// [`Document::text_range`].
+    pub fn attr_range(&self, a: Pos, b: Pos) -> Vec<Vec<u8>> {
+        if a.line == b.line {
+            return vec![self.attrs[a.line][a.col..b.col].to_vec()];
+        }
+        let mut out = vec![self.attrs[a.line][a.col..].to_vec()];
+        out.extend(self.attrs[a.line + 1..b.line].iter().cloned());
+        out.push(self.attrs[b.line][..b.col].to_vec());
+        out
+    }
+
+    /// Overwrite the attributes of the text that starts at `start` with
+    /// `attrs` (shaped like [`Document::text_range`]). Anything that does
+    /// not fit the document is ignored.
+    pub fn put_attrs(&mut self, start: Pos, attrs: &[Vec<u8>]) {
+        for (i, a) in attrs.iter().enumerate() {
+            let line = start.line + i;
+            let from = if i == 0 { start.col } else { 0 };
+            let Some(dst) = self.attrs.get_mut(line) else {
+                break;
+            };
+            for (d, &v) in dst.iter_mut().skip(from).zip(a) {
+                *d = v;
+            }
+        }
+    }
+
     /// Delete the text between two positions (`a` before `b`), leaving the
     /// cursor at `a`.
     pub fn delete_range(&mut self, a: Pos, b: Pos) {
@@ -463,6 +491,28 @@ impl Document {
         self.cursor.col = col;
     }
 
+    /// Make real the empty space the free cursor sits in: add `lines`
+    /// empty lines at the end of the document and put the cursor on the
+    /// last one (if any), then pad that line with `space` out to `pad`
+    /// columns past its end. The cursor ends at the end of the padding.
+    pub fn pad_virtual(&mut self, lines: usize, pad: usize, space: u8) {
+        self.touch();
+        if lines > 0 {
+            let last = self.lines.len() - 1;
+            self.lines.extend((0..lines).map(|_| Vec::new()));
+            self.attrs.extend((0..lines).map(|_| Vec::new()));
+            self.cursor = Pos {
+                line: last + lines,
+                col: 0,
+            };
+        }
+        let (row, ta) = (self.cursor.line, self.typing_attr);
+        let col = self.lines[row].len() + pad;
+        self.lines[row].resize(col, space);
+        self.attrs[row].resize(col, ta);
+        self.cursor.col = col;
+    }
+
     /// Move to the start of the next line, if there is one.
     pub fn next_line_start(&mut self) {
         if self.cursor.line + 1 < self.lines.len() {
@@ -496,6 +546,20 @@ fn word_class(c: u8) -> WordClass {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn copied_attributes_paste_back() {
+        let mut d = Document::from_lines(vec![b"AB".to_vec(), b"CD".to_vec()], true);
+        d.set_attr_range(Pos { line: 0, col: 1 }, Pos { line: 1, col: 1 }, 9);
+        let (a, b) = (Pos { line: 0, col: 1 }, Pos { line: 1, col: 1 });
+        let (text, attrs) = (d.text_range(a, b), d.attr_range(a, b));
+        assert_eq!(attrs, vec![vec![9], vec![9]]);
+        d.set_cursor(Pos { line: 1, col: 2 });
+        d.insert_text(&text);
+        d.put_attrs(Pos { line: 1, col: 2 }, &attrs);
+        assert_eq!(d.attr_line(1), [9, 0, 9]);
+        assert_eq!(d.attr_line(2), [9]);
+    }
 
     #[test]
     fn attributes_follow_the_text() {

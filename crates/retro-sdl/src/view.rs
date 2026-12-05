@@ -474,6 +474,14 @@ impl App {
             (colour(cursor_look), bg)
         };
         let (crow, cx) = layout.locate(doc, cur);
+        // The free cursor in empty space past the text.
+        let (below, pad) = self.editor.free_offset();
+        let (crow, cx) = if below > 0 {
+            (crow + below, pad)
+        } else {
+            (crow, cx + pad)
+        };
+        let in_space = below > 0 || pad > 0;
         if self.cursor_visible() && crow >= self.editor.top && crow < self.editor.top + layout.rows
         {
             let screen = crow - self.editor.top;
@@ -482,6 +490,7 @@ impl App {
                 .line(cur.line)
                 .get(cur.col)
                 .copied()
+                .filter(|_| !in_space)
                 .unwrap_or(self.sys.machine.space());
             match machine.cursor_style() {
                 CursorStyle::Block => {
@@ -539,7 +548,13 @@ impl App {
         if self.hex.is_some() {
             parts.push((format!("Hex view: {} bytes", self.hex_len()), t.highlight));
         } else {
-            parts.push((format!("Ln {}, Col {}", cur.line + 1, cur.col + 1), t.text));
+            let (below, pad) = self.editor.free_offset();
+            let (ln, col) = if below > 0 {
+                (cur.line + 1 + below, pad + 1)
+            } else {
+                (cur.line + 1, cur.col + 1 + pad)
+            };
+            parts.push((format!("Ln {ln}, Col {col}"), t.text));
         }
         for ind in self.sys.keyboard.indicators() {
             let label = match ind {
@@ -559,7 +574,10 @@ impl App {
         let m = &self.sys.machine;
         parts.push((m.name().into(), t.text));
         // The file's type: "Color BASIC", "TEXT"...
-        parts.push((self.format.status_name().into(), t.text));
+        parts.push((
+            format!("{} .{}", self.format.status_name(), self.format.extension()),
+            t.text,
+        ));
         if m.charset() != 0 {
             parts.push((m.charsets()[m.charset()].into(), t.text));
         }

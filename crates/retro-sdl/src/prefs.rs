@@ -17,6 +17,7 @@ use crate::ui_font::UiFont;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Field {
     Wrap,
+    FreeCursor,
     LineNumbers,
     Zoom,
     FgHue,
@@ -46,7 +47,7 @@ pub enum Field {
 /// machine has a colour model.
 fn order(colors: bool, lums: bool, options: usize) -> Vec<Field> {
     use Field::*;
-    let mut v = vec![Wrap, LineNumbers, Zoom];
+    let mut v = vec![Wrap, FreeCursor, LineNumbers, Zoom];
     if colors && lums {
         v.extend([FgHue, FgLum, BgHue, BgLum, BrdHue, BrdLum, ResetColors]);
     } else if colors {
@@ -74,6 +75,7 @@ pub struct View<'a> {
     pub system: &'a str,
     pub native: bool,
     pub native_label: String,
+    pub free_cursor: bool,
     pub line_numbers: bool,
     pub scale: u32,
     pub charsets: &'a [&'a str],
@@ -221,6 +223,13 @@ impl Prefs {
                         y,
                         &[&v.native_label, "Window width"],
                         usize::from(!v.native),
+                    );
+                    let end = ui.checkbox(
+                        Field::FreeCursor,
+                        end + pad * 8,
+                        y,
+                        FREE_CURSOR,
+                        v.free_cursor,
                     );
                     ui.checkbox(
                         Field::LineNumbers,
@@ -410,6 +419,7 @@ fn label_width(font: &mut UiFont, rows: &[(String, Row)]) -> i32 {
 
 const RESET_COLORS: &str = "Default";
 const LINE_NUMBERS: &str = "Line numbers";
+const FREE_CURSOR: &str = "Free cursor";
 
 /// What the right Alt key does: sets attributes (40 and 80 columns), or AltGr (typing the
 /// characters the keyboard layout puts on it).
@@ -472,7 +482,11 @@ fn row_width(font: &mut UiFont, p: i32, v: &View, row: &Row) -> i32 {
     };
     match row {
         Row::Wrap => {
-            choice(font, &[&v.native_label, "Window width"]) + p * 8 + checkbox(font, LINE_NUMBERS)
+            choice(font, &[&v.native_label, "Window width"])
+                + p * 8
+                + checkbox(font, FREE_CURSOR)
+                + p * 8
+                + checkbox(font, LINE_NUMBERS)
         }
         Row::Zoom => spinner(font, 3),
         Row::Text | Row::Background | Row::Border => {

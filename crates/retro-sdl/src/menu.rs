@@ -44,6 +44,7 @@ pub enum Command {
     /// View > Hex View: the bytes as they would be saved.
     ToggleHex,
     ToggleLineNumbers,
+    ToggleFreeCursor,
     ToggleShowCodes,
     ToggleActOnCodes,
     ToggleHighlightCodes,
@@ -175,6 +176,7 @@ pub fn menus(
                         ..item("", "F4", ToggleWrap)
                     },
                     item("&Line Numbers", "", ToggleLineNumbers),
+                    item("Free &Cursor", "", ToggleFreeCursor),
                     SEP,
                     item("Fo&nts...", "", Fonts),
                 ];

@@ -73,6 +73,9 @@ pub enum Purpose {
     ChooseSide,
     /// Text with attributes is being saved as text: .SCR / .TXT / Cancel.
     KeepAttributes,
+    /// The first attribute in a text document: change it to a screen
+    /// file? Change / Keep as text.
+    AttributesInText,
 }
 
 pub struct Dialog {
@@ -166,6 +169,22 @@ impl Dialog {
             buttons: vec!["Save as .SCR", "Save as text", "Cancel"],
             focus: 0,
             cancel: 2,
+            button_rects: Vec::new(),
+        }
+    }
+
+    /// Buttons: 0 = change to the screen format, 1 = stay text.
+    pub fn attributes_in_text(text_ext: &str, screen_ext: &str) -> Self {
+        Self {
+            purpose: Purpose::AttributesInText,
+            title: "Attributes".into(),
+            text: format!(
+                "{text_ext} does not support attributes.\n\
+                 Change this document to {screen_ext}?"
+            ),
+            buttons: vec!["Change format", "Keep as text"],
+            focus: 0,
+            cancel: 1,
             button_rects: Vec::new(),
         }
     }
