@@ -56,7 +56,12 @@ impl App {
                 for (r, row) in rows.iter().skip(top).take(f.layout.rows).enumerate() {
                     let col = f.layout.left_margin;
                     for (i, (&code, &rev)) in row.codes.iter().zip(&row.reversed).enumerate() {
-                        if rev {
+                        // Characters with colours of their own (the CoCo's
+                        // graphics blocks) keep them.
+                        if let Some((blk, paper)) = self.sys.machine.cell_colors(code) {
+                            grid.fill(col + i, r, 1, crate::render::rgb(paper));
+                            grid.codes(col + i, r, &[code], crate::render::rgb(blk));
+                        } else if rev {
                             grid.fill(col + i, r, 1, text);
                             grid.codes(col + i, r, &[code], colors.background);
                         } else {

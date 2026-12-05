@@ -187,17 +187,20 @@ impl Machine for Coco {
     }
 
     /// A byte shows as its own code: printable ASCII, or (32 columns) a
-    /// graphics block; controls are blank.
+    /// graphics block; controls are blank. On the 40 and 80 column screens
+    /// a byte of $80 or more shows as the character for the byte less 128
+    /// (in reverse video, see `screen_code_reversed`).
     fn code_for_screen_code(&self, s: u8) -> u8 {
-        if (0x20..0x7F).contains(&s) || (self.model.vdg && s >= 0x80) {
-            s
+        let c = if self.model.vdg { s } else { s & 0x7F };
+        if (0x20..0x7F).contains(&c) || (self.model.vdg && c >= 0x80) {
+            c
         } else {
             b' '
         }
     }
 
-    fn screen_code_reversed(&self, _s: u8) -> bool {
-        false
+    fn screen_code_reversed(&self, s: u8) -> bool {
+        !self.model.vdg && s >= 0x80
     }
 
     fn attr_name(&self, attr: u8) -> String {
@@ -322,7 +325,7 @@ impl Machine for Coco {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{COCO_32, COCO_80};
+    use crate::model::{COCO_32, COCO_40, COCO_80};
 
     #[test]
     fn graphics_blocks_carry_their_colour() {
@@ -333,6 +336,29 @@ mod tests {
         assert_eq!(m.cell_colors(b'A'), None);
         assert_eq!(m.glyph(0x8F), [0xFF; 12]);
         assert_eq!(m.glyph(0x80), [0; 12]);
+    }
+
+    #[test]
+    fn hex_view_shows_high_bytes_reversed_on_40_and_80_columns() {
+        let m = Coco::new(&COCO_40);
+        assert_eq!(
+            (m.code_for_screen_code(0xC1), m.screen_code_reversed(0xC1)),
+            (b'A', true)
+        );
+        assert_eq!(
+            (m.code_for_screen_code(0xA0), m.screen_code_reversed(0xA0)),
+            (b' ', true)
+        );
+        assert_eq!(
+            (m.code_for_screen_code(b'A'), m.screen_code_reversed(b'A')),
+            (b'A', false)
+        );
+        // The 32 column screen shows the graphics block, not reversed.
+        let v = Coco::new(&COCO_32);
+        assert_eq!(
+            (v.code_for_screen_code(0xC1), v.screen_code_reversed(0xC1)),
+            (0xC1, false)
+        );
     }
 
     #[test]
