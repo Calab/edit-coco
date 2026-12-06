@@ -1,23 +1,24 @@
 # Edit CoCo: notes for Claude
 
 A text and BASIC editor for the TRS-80 Color Computer 3 (32, 40 and 80
-column modes), built from Edit CoCo (`~/Coding/edit-coco`, copied 2026-12-02,
-history dropped). Repository: github.com/Calab/edit-coco (Steve creates it).
+column modes), built from Edit CBM (`~/Coding/edit-cbm`, copied 2026-12-02,
+history dropped), which was built from Edit Atari. Repository: github.com/Calab/edit-coco (Steve creates it).
 GPL-3.0-or-later.
 
-**Start by reading `tmp/PLAN.md`** (every decision so far), then
-`private/Outline.txt` (Steve's original outline; `private/` is git-ignored).
-`tmp/from-cbm/` holds the Edit CoCo notes and its CLAUDE.md; the Working
-rules below are the same ones.
+**Start by reading `private/notes/PLAN.md`** (every decision so far), then
+`private/Outline.txt` (Steve's original outline; `private/` is git-ignored)
+and `private/notes/HANDOFF.md`. Edit CBM's CLAUDE.md (`~/Coding/edit-cbm`)
+has the Working rules below, which are the same ones.
 
 ## Status (2026-12-03)
 Version 0.1.1 (0.1.0 released 2026-12-03 from the GitHub coco-disk tag; 0.1.1 uses
 coco-disk from crates.io), pushed. Builds, runs, and passes
 fmt / clippy / tests. Done so far (git log has each step):
 - Copied from Edit CBM, renamed (`crates/coco`, `apps/edit-coco`); the old
-  Commodore code is in `tmp/from-cbm/src` for reference (git-ignored).
+  Commodore code is in `~/Coding/edit-cbm` for reference.
 - Text boxes: Ctrl+Z / Ctrl+Y undo and mouse drag-select
-  (`tmp/PORTING-NOTES.md` lists the changes for edit-cbm / edit-atari).
+  (`private/notes/PORTING-NOTES.md` and `PORTING-NOTES-2.md` list the
+  changes for edit-cbm / edit-atari).
 - `Machine` glyphs are 12 rows (`Glyph`, `glyph_height()`: 12 for the
   32-column VDG cells, 8 for 40/80); atlas, grid, print and fonts page
   follow. New `Machine` hooks: `cell_colors` (graphics blocks carry their
@@ -101,10 +102,12 @@ fmt / clippy / tests. Done so far (git log has each step):
 - **Agree a plan before building anything new** (write it in `tmp/`).
 - Commit only when asked; end commits with the Co-Authored-By line from
   the session. Push only after asking. `gh` may not be installed.
-- Files for Steve to review go in `tmp/` (git-ignored). `private/` is
-  git-ignored: never commit it.
+- Files for Steve to review go in `tmp/` (git-ignored; it can be emptied
+  at any time, so nothing to keep goes there). Files to keep go in
+  `private/` (`private/notes/` for plans and hand-offs): git-ignored,
+  never commit it.
 - Dashes, not underscores, in internal names (`retro-core`, `edit-coco`).
-- Mimic the real machine; follow Edit CoCo/Atari's approach unless there is
+- Mimic the real machine; follow Edit CBM/Atari's approach unless there is
   a reason not to, and note shortcomings for the sibling projects.
 - CI: `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D
   warnings`, `cargo test --workspace`.
@@ -112,5 +115,5 @@ fmt / clippy / tests. Done so far (git log has each step):
 ## Related projects
 - **coco-disk** (`~/Coding/coco-disk`): Steve's disk-image crate (RS-DOS,
   OS-9, DragonDOS). API in `src/volume.rs` (`Volume::open_side` for
-  two-sided images). Edit CoCo / Edit Atari keep their own retro-core and
+  two-sided images). Edit CBM / Edit Atari keep their own retro-core and
   retro-sdl copies; don't change them from here.
