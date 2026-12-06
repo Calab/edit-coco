@@ -153,6 +153,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: packaging/release-notes
+
       - uses: actions/download-artifact@v8
         with:
           path: dist
@@ -160,7 +164,16 @@ jobs:
           # Keep the packages and installers as they are.
           skip-decompress: true
 
+      # The release's description is packaging/release-notes/<tag>.md; a
+      # tag without one gets GitHub's generated notes.
+      - name: Find the release notes
+        id: notes
+        run: |
+          file="packaging/release-notes/${GITHUB_REF_NAME}.md"
+          if [ -f "$file" ]; then echo "file=$file" >> "$GITHUB_OUTPUT"; fi
+
       - uses: softprops/action-gh-release@v3
         with:
           files: dist/*
-          generate_release_notes: true
+          body_path: ${{ steps.notes.outputs.file }}
+          generate_release_notes: ${{ steps.notes.outputs.file == '' }}

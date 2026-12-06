@@ -200,7 +200,10 @@ against XRoar (`/usr/bin/xroar` runs the real ROMs; see
 `~/.config` by pointing `XDG_CONFIG_HOME` at a scratch folder.
 
 ## Releasing
-Bump the workspace `version` in `Cargo.toml`, the README Installing table
+Write the release's description in `packaging/release-notes/vX.Y.Z.md` (what
+changed, for users; end with the Full Changelog link). The workflow uses it as
+the release body; with no file it falls back to generated notes. Bump the
+workspace `version` in `Cargo.toml`, the README Installing table
 and the example in the `packaging/windows/edit-coco.iss` header, commit,
 then tag `git tag -a vX.Y.Z`. Pushing a `v*` tag makes `.github/workflows/build.yml` build and
 publish eight packages (`.deb`, Inno Setup `.exe`, two `.dmg`, and archives);
