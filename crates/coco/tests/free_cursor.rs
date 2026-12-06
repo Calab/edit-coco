@@ -60,11 +60,14 @@ fn stops_at_the_screen_edge_then_wraps_on() {
     assert_eq!(e.free_offset(), (0, 38));
     press(&mut e, &l, &m, EditAction::MoveRight, 1);
     assert_eq!(e.doc.cursor(), Pos { line: 1, col: 0 });
-    // Left goes to the real end of the line before, not back to the old
-    // empty-space spot.
+    // Left goes to the physical end of the line before (the right edge of
+    // the screen), however it got to this line.
     press(&mut e, &l, &m, EditAction::MoveLeft, 1);
     assert_eq!(e.doc.cursor(), Pos { line: 0, col: 1 });
-    assert_eq!(e.free_offset(), (0, 0));
+    assert_eq!(e.free_offset(), (0, 38));
+    // And Right from there goes back to the start of the next line.
+    press(&mut e, &l, &m, EditAction::MoveRight, 1);
+    assert_eq!(e.doc.cursor(), Pos { line: 1, col: 0 });
 }
 
 #[test]
@@ -79,4 +82,35 @@ fn click_and_backspace() {
     e.free_cursor = false;
     e.click_screen(&l, 0, 10, false);
     assert_eq!(e.free_offset(), (0, 0));
+}
+
+#[test]
+fn right_at_the_edge_of_the_last_line_stays_put() {
+    let (mut e, l, m) = setup(&["A"]);
+    e.doc.set_cursor(Pos { line: 0, col: 1 });
+    press(&mut e, &l, &m, EditAction::MoveRight, 60);
+    assert_eq!(e.doc.cursor(), Pos { line: 0, col: 1 });
+    assert_eq!(e.free_offset(), (0, 38));
+    // The same in the blank rows below the text.
+    press(&mut e, &l, &m, EditAction::MoveDown, 2);
+    press(&mut e, &l, &m, EditAction::MoveRight, 60);
+    assert_eq!(e.free_offset(), (2, 39));
+}
+
+#[test]
+fn left_from_the_start_of_a_line_goes_to_the_edge_of_the_line_before() {
+    let (mut e, l, m) = setup(&["AB", "", "C"]);
+    e.doc.set_cursor(Pos { line: 2, col: 0 });
+    press(&mut e, &l, &m, EditAction::MoveLeft, 1);
+    assert_eq!(e.doc.cursor(), Pos { line: 1, col: 0 });
+    assert_eq!(e.free_offset(), (0, 39));
+    // Below the text, one row up at a time, then onto the last line.
+    e.doc.set_cursor(Pos { line: 2, col: 1 });
+    press(&mut e, &l, &m, EditAction::MoveDown, 2);
+    press(&mut e, &l, &m, EditAction::MoveLeft, 1);
+    assert_eq!(e.free_offset(), (2, 0));
+    press(&mut e, &l, &m, EditAction::MoveLeft, 1);
+    assert_eq!(e.free_offset(), (1, 39));
+    press(&mut e, &l, &m, EditAction::MoveLeft, 40);
+    assert_eq!(e.free_offset(), (0, 38));
 }

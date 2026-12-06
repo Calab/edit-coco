@@ -128,10 +128,29 @@ impl Editor {
         let (lines, pad) = self.free_offset();
         let w = layout.text_cols;
         if !right {
+            let cur = self.doc.cursor();
+            // The last column of the last screen row of the line before
+            // (the physical end of the line, not the end of its text).
+            let edge = |doc: &Document, line: usize| {
+                let l = doc.line(line);
+                let len = layout.visible_len(l);
+                (layout.rows_for_len(len) * w - 1).saturating_sub(len)
+            };
             if pad > 0 {
                 self.set_free(lines, pad - 1);
-            } else if lines > 0 {
-                self.set_free(lines - 1, 0);
+            } else if lines > 1 {
+                self.set_free(lines - 1, w - 1);
+            } else if lines == 1 {
+                let pad = edge(&self.doc, cur.line);
+                self.set_free(0, pad);
+            } else if cur.col == 0 && cur.line > 0 {
+                let prev = cur.line - 1;
+                let pad = edge(&self.doc, prev);
+                self.doc.set_cursor(Pos {
+                    line: prev,
+                    col: self.doc.line(prev).len(),
+                });
+                self.set_free(0, pad);
             } else {
                 return false;
             }
@@ -139,11 +158,12 @@ impl Editor {
         }
         let cur = self.doc.cursor();
         let line = self.doc.line(cur.line);
+        // At the right edge of the empty space below the text there is
+        // nowhere to go: stay put.
         if lines > 0 {
-            if pad + 1 >= w {
-                return false;
+            if pad + 1 < w {
+                self.set_free(lines, pad + 1);
             }
-            self.set_free(lines, pad + 1);
             return true;
         }
         if cur.col != line.len() {
@@ -153,7 +173,9 @@ impl Editor {
         let len = layout.visible_len(line);
         let limit = layout.rows_for_len(len) * w - 1;
         if len + pad >= limit {
-            return false;
+            // At the screen's edge: on to the next line, or, on the last
+            // line, stay where it is.
+            return cur.line + 1 >= self.doc.line_count();
         }
         self.set_free(0, pad + 1);
         true
