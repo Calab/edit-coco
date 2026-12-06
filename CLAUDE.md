@@ -10,12 +10,12 @@ separately. The README describes the features for users; older plans and
 hand-off notes are in `private/notes/`.
 
 ## Status (2026-12-05)
-Version 0.1.1 (0.1.0 released 2026-12-03; 0.1.1 uses coco-disk from
-crates.io). Builds, runs, and passes fmt / clippy / tests; `git log` has
-each step. Work since 0.1.1 is committed on `main` and **not pushed**: the
-free cursor, the standard F keys and Mac chords, attributes kept on copy
-and paste, the "change to SCR?" prompt, Save As extensions, the status
-bar's format and extension, and hex view changes. Steve has tested the
+Version 0.2.0 (released 2026-12-05; 0.1.1 and 0.1.0 were released on
+2026-12-03; 0.1.1 uses coco-disk from crates.io). Builds, runs, and passes
+fmt / clippy / tests; `git log` has each step. 0.2.0 added the free
+cursor, the standard F keys and Mac chords, attributes kept on copy and
+paste, the "change to SCR?" prompt, Save As extensions, the status bar's
+format and extension, and hex view changes. Steve has tested the
 Linux, Windows and Mac Intel builds; untested by hand: the Apple silicon
 `.dmg` (Steve has no such Mac) and the Mac chords. To do:
 1. `retro_core::attrs` (colour/reverse control codes) is a leftover of the

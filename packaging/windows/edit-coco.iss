@@ -1,5 +1,5 @@
 ; Inno Setup script for the Windows installer. The workflow runs:
-;   iscc /DAppVersion=0.1.1 /DStageDir=<folder> /DAppURL=<url> edit-coco.iss
+;   iscc /DAppVersion=0.2.0 /DStageDir=<folder> /DAppURL=<url> edit-coco.iss
 ; StageDir holds edit-coco.exe, the documents, the fonts and samples folders and
 ; assets\fonts\hotcoco (the same layout as the .zip package).
 
