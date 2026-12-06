@@ -753,28 +753,41 @@ impl App {
              Ctrl+ + / -  Zoom in / out\n\
              Ctrl+,  Preferences\n"
         };
-        // F5 and F6 are the machine's screen choices, F7 its second
+        // F6 and Shift+F6 are the machine's screen choices, F7 its second
         // character set, as the View menu has them.
+        // On a Mac each also has its ⌥⌘ letter, shown after the F key.
+        let key = |f: &str| {
+            let shown = crate::menu::shortcut_text(f);
+            if shown == f {
+                f.to_string()
+            } else {
+                format!("{f} / {shown}")
+            }
+        };
         let machine = &self.sys.machine;
         let mut machine_keys = String::new();
         for (n, label) in machine.options().iter().take(2).enumerate() {
-            machine_keys += &format!("F{}  {label}\n", n + 5);
+            let k = key(if n == 0 { "F6" } else { "Shift+F6" });
+            machine_keys += &format!("{k}  {label}\n");
         }
         if machine.charsets().len() > 1 {
-            machine_keys += "F7  Lowercase / inverse letters\n";
+            machine_keys += &format!("{}  Lowercase / inverse letters\n", key("F7"));
         }
+        let (f1, f4, sf4, f5, f8) = (key("F1"), key("F4"), key("Shift+F4"), key("F5"), key("F8"));
         let mut s = format!(
             "{} - KEYBOARD\n\
              \n\
              {shortcuts}\
              Drop files on the window to open them (one per window).\n\
              \n\
-             F1  This keyboard help\n\
+             {f1}  This keyboard help\n\
              F2  Save\n\
              F3 / Shift+F3  Find next / previous\n\
-             F4  The system's own width / window width\n\
+             {f4}  The system's own width / window width\n\
+             {sf4}  Line numbers on / off\n\
+             {f5}  Free cursor on / off\n\
              {machine_keys}\
-             F8  Editor Hex view (Esc or F8 closes; Print prints it)\n\
+             {f8}  Editor Hex view (Esc or F8 closes; Print prints it)\n\
              F9  Preferences\n\
              F10  Menus\n\
              \n\

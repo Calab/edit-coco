@@ -4637,7 +4637,11 @@ impl App {
         let editor_ctrl = m.intersects(self.shortcut_mod()) && !machine_ctrl && !attr_key;
         let shift = m.intersects(Mod::LSHIFTMOD | Mod::RSHIFTMOD);
         // The left Alt is the system's (menus); the right one sets attributes or is AltGr.
-        let alt = m.intersects(Mod::LALTMOD) && !machine_ctrl && !attr_key;
+        // On a Mac, Option with Command is a shortcut (⌥⌘F), not a menu.
+        let alt = m.intersects(Mod::LALTMOD)
+            && !machine_ctrl
+            && !attr_key
+            && !(cfg!(target_os = "macos") && editor_ctrl);
         let layout = &ctx.frame.layout;
 
         if self.file_job.is_some() {
@@ -4877,7 +4881,18 @@ impl App {
         let option = m.intersects(Mod::LALTMOD | Mod::RALTMOD);
         if editor_ctrl {
             use Command::*;
+            let options = self.sys.machine.options().len();
             let cmd = match k {
+                // The Mac's equivalents of the function keys: ⌥⌘ and a
+                // letter (the left Option; the right one is for attributes).
+                Keycode::K if mac && option => Some(KeyHelp),
+                Keycode::C if mac && option => Some(ToggleWrap),
+                Keycode::L if mac && option => Some(ToggleLineNumbers),
+                Keycode::R if mac && option => Some(ToggleFreeCursor),
+                Keycode::I if mac && option => Some(ToggleCharset),
+                Keycode::X if mac && option => Some(ToggleHex),
+                Keycode::O if mac && option => (options > 0).then_some(MachineOption(0)),
+                Keycode::B if mac && option => (options > 1).then_some(MachineOption(1)),
                 Keycode::N => Some(New),
                 Keycode::O => Some(Open),
                 // Find: Ctrl+F, Ctrl+H, Ctrl+G; on a Mac ⌘F, ⌥⌘F, ⌘G
@@ -4945,7 +4960,22 @@ impl App {
             self.command(c, ctx);
             return false;
         }
-        // Function keys only act on their own: Shift+F4 is not F4.
+        // Shift+F4 and Shift+F6 are their own commands.
+        let shifted = shift && !alt && !machine_ctrl && !attr_key;
+        if shifted && matches!(k, Keycode::F4 | Keycode::F6) {
+            let c = if k == Keycode::F4 {
+                Some(Command::ToggleLineNumbers)
+            } else if self.sys.machine.options().len() > 1 {
+                Some(Command::MachineOption(1))
+            } else {
+                None
+            };
+            if let Some(c) = c {
+                self.command(c, ctx);
+            }
+            return false;
+        }
+        // Other function keys only act on their own: Shift+F7 is not F7.
         let plain = !shift && !alt && !machine_ctrl && !attr_key;
         let fkey = match k {
             _ if !plain => None,
@@ -4954,12 +4984,13 @@ impl App {
             Keycode::F4 => Some(Command::ToggleWrap),
             Keycode::F8 => Some(Command::ToggleHex),
             Keycode::F7 => Some(Command::ToggleCharset),
-            // The machine's own choices (the CoCo's screen colour, or in
-            // 40 and 80 columns the text and background colour).
-            Keycode::F5 if !self.sys.machine.options().is_empty() => {
+            Keycode::F5 => Some(Command::ToggleFreeCursor),
+            // The machine's own choices: F6 the first (32 columns: orange or
+            // green screen; 40 and 80: the text colour), Shift+F6 the second
+            // (normal or inverse colours; the background colour).
+            Keycode::F6 if !self.sys.machine.options().is_empty() => {
                 Some(Command::MachineOption(0))
             }
-            Keycode::F6 if self.sys.machine.options().len() > 1 => Some(Command::MachineOption(1)),
             Keycode::F9 => {
                 self.open_prefs(Field::WarnOn);
                 return false;

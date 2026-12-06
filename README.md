@@ -44,7 +44,7 @@ start the editor without a file and use File > Open.
   or the window's width (F4).
 - **32 columns**: 8x12 characters from the HotCoCo fonts, in the lower case
   set or the inverse capitals (F7), dark text on a green or orange screen
-  (View > Screen, F5), with the colours invertible (View > Colors, F6). The cursor
+  (View > Screen, F6), with the colours invertible (View > Colors, Shift+F6). The cursor
   cycles through the seven colours that aren't the paper.
 - **Graphics blocks** ($80-$FF): the right Ctrl is the CoCo's CTRL key.
   CTRL+0 cycles the block colour (green, yellow, blue, red, white, cyan,
@@ -53,7 +53,7 @@ start the editor without a file and use File > Open.
   the empty block. On a Mac CTRL is either Control key (Preferences can leave
   the left one to macOS). The left Ctrl keeps the editor's shortcuts.
 - **40 and 80 columns**: black text on a background you choose (View >
-  Text / Background, F5 / F6), a blinking underline cursor, and a character attribute
+  Text / Background, F6 / Shift+F6), a blinking underline cursor, and a character attribute
   for each character: the right Alt with 1-8 sets the text colour for what
   you type or the selection, with Shift the background, U underlines and F
   flashes, 0 clears them. The status bar shows the attribute.
@@ -75,10 +75,35 @@ start the editor without a file and use File > Open.
 - **Hex view** (View > Hex View, F8): the bytes the file would be saved as.
   On the 32 column screen Tab switches between the offsets and the
   characters.
-- Line numbers, Find and Replace, Go to Line, undo and redo, and Print to
+- **Free cursor** (View > Free Cursor, F5; off by default): the cursor can
+  go into empty space, past the end of a line or below the last line, by
+  arrow keys or a mouse click, and type there. Spaces and blank lines are
+  only added when you type, press Enter or Tab, or paste.
+- Line numbers (Shift+F4), Find and Replace, Go to Line, undo and redo, and Print to
   PDF (monochrome, or in colour with the screen's paper or on white,
   attributes and graphics blocks included). Text boxes in the panels have
   undo (Ctrl+Z) and mouse selection.
+
+## Function keys
+
+| Key | Does |
+|-----|------|
+| F1 | Keyboard help |
+| F2 | Save |
+| F3 / Shift+F3 | Find next / find previous |
+| F4 / Shift+F4 | Fixed columns or the window's width / line numbers on or off |
+| F5 | Free cursor on or off |
+| F6 / Shift+F6 | 32 columns: orange or green screen / normal or inverse colours. 40 and 80 columns: text colour / background colour |
+| F7 | Character set: lower case or inverse (32 columns) |
+| F8 | Hex view |
+| F9 | Preferences |
+| F10 | Menus |
+
+On a Mac the same functions are also on the left Option and Command keys with
+a letter (the right Option is the attribute key): F1 ⌥⌘K, F4 ⌥⌘C, Shift+F4
+⌥⌘L, F5 ⌥⌘R, F6 ⌥⌘O, Shift+F6 ⌥⌘B, F7 ⌥⌘I, F8 ⌥⌘X. (F2, F3, Shift+F3 and F9
+are ⌘S, ⌘G, ⇧⌘G and ⌘, as in the menus; the function keys need Fn unless the
+Mac is set to use them as standard function keys.) The menus show these keys.
 
 ## Building
 

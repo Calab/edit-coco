@@ -91,6 +91,15 @@ pub fn shortcut_text(s: &str) -> String {
     match s {
         "F3" => return "\u{2318}G".into(),
         "Shift+F3" => return "\u{21E7}\u{2318}G".into(),
+        // The other function keys: ⌥⌘ and a letter.
+        "F1" => return "\u{2325}\u{2318}K".into(),
+        "F4" => return "\u{2325}\u{2318}C".into(),
+        "Shift+F4" => return "\u{2325}\u{2318}L".into(),
+        "F5" => return "\u{2325}\u{2318}R".into(),
+        "F6" => return "\u{2325}\u{2318}O".into(),
+        "Shift+F6" => return "\u{2325}\u{2318}B".into(),
+        "F7" => return "\u{2325}\u{2318}I".into(),
+        "F8" => return "\u{2325}\u{2318}X".into(),
         "Ctrl+H" => return "\u{2325}\u{2318}F".into(),
         "Ctrl+G" => return "\u{2318}L".into(),
         _ => {}
@@ -175,8 +184,8 @@ pub fn menus(
                         label: std::borrow::Cow::Owned(format!("&{columns} Columns")),
                         ..item("", "F4", ToggleWrap)
                     },
-                    item("&Line Numbers", "", ToggleLineNumbers),
-                    item("Free &Cursor", "", ToggleFreeCursor),
+                    item("&Line Numbers", "Shift+F4", ToggleLineNumbers),
+                    item("Free &Cursor", "F5", ToggleFreeCursor),
                     SEP,
                     item("Fo&nts...", "", Fonts),
                 ];
@@ -193,8 +202,8 @@ pub fn menus(
                             ..item(
                                 "",
                                 match n {
-                                    0 => "F5",
-                                    1 => "F6",
+                                    0 => "F6",
+                                    1 => "Shift+F6",
                                     _ => "",
                                 },
                                 MachineOption(n as u8),

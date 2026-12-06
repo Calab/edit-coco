@@ -77,6 +77,16 @@ fmt / clippy / tests. Done so far (git log has each step):
   document asks "change to SCR?" (`Purpose::AttributesInText`, `pending_attr`); the
   status bar shows the format and its extension.
 
+- F keys (same plan in all three Edit projects): F1 help, F2 save, F3 find /
+  Shift+F3 previous, F4 fixed width / Shift+F4 line numbers, F5 free cursor,
+  F6 machine option 1 / Shift+F6 option 2 (32: orange/green, normal/inverse;
+  40/80: text colour, background colour), F7 charset, F8 hex, F9 prefs,
+  F10 menu. Handled in `App::key_down` (`fkey`), labelled in `menu.rs`,
+  listed in the help (`view.rs`), `main.rs` and the README. On a Mac the
+  same are left Option+Command+letter (F1 K, F4 C, Shift+F4 L, F5 R, F6 O,
+  Shift+F6 B, F7 I, F8 X): `key_down` (editor_ctrl block) and
+  `menu::shortcut_text`, which the menus and help show.
+
 ## To do
 1. coco-disk 0.2.1 is on crates.io. README screenshots (Steve).
 2. `retro_core::attrs` (colour/reverse control codes) is unused by the
