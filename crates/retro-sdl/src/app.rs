@@ -1383,7 +1383,10 @@ impl App {
     /// The name Save As suggests: the current name, with the text format's
     /// extension if the document's own format can't be written.
     fn save_name(&self) -> String {
-        let name = if self.format.can_encode() {
+        let name = if self.source.is_none() && self.import_name.is_none() {
+            // A new document: the real machines' upper case name.
+            "UNTITLED".to_string()
+        } else if self.format.can_encode() {
             self.file_name()
         } else {
             self.listing_name()

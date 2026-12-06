@@ -27,6 +27,53 @@ The 80 column screen:
 
 ![Edit CoCo in 80 columns](assets/screenshots/edit-coco-80.png)
 
+## Installing
+
+Download the package for your computer from the
+[Releases](https://github.com/Calab/edit-coco/releases) page (or a build
+from the Actions page):
+
+| Package                                           | For                                                    |
+|---------------------------------------------------|--------------------------------------------------------|
+| `edit-coco-0.1.1-windows-x86_64-setup.exe`        | Windows 10 and 11: installer                           |
+| `edit-coco-0.1.1-windows-x86_64.zip`              | Windows 10 and 11: unzip and run, nothing installed    |
+| `edit-coco-0.1.1-macos-apple-silicon.dmg`         | Macs with M1 or later chips, macOS 11 or later         |
+| `edit-coco-0.1.1-macos-apple-silicon.zip`         | Macs with M1 or later chips: unzip and run             |
+| `edit-coco-0.1.1-macos-intel.dmg`                 | Older Macs with Intel processors, macOS 10.13 or later |
+| `edit-coco-0.1.1-macos-intel.zip`                 | Older Macs with Intel processors: unzip and run        |
+| `edit-coco-0.1.1-linux-x86_64.deb`                | 64-bit Debian, Ubuntu, Mint and the like: installer    |
+| `edit-coco-0.1.1-linux-x86_64.tar.gz`             | Any 64-bit Linux: unpack and run `install.sh`          |
+
+- **Windows**: run the setup program and follow the steps. It adds *Edit
+  CoCo* to the Start menu (and, if you ask, the desktop), and can be
+  removed in Settings > Apps. Or unzip the `.zip` anywhere and run
+  `edit-coco.exe`. The program isn't signed, so Windows treats the
+  download as untrusted and may refuse to run it. Right-click the setup
+  program (or, from the `.zip`, `edit-coco.exe` once unzipped), choose
+  *Properties*, tick *Unblock* at the bottom of the General tab and click
+  *OK*; then run it.
+- **macOS**: open the `.dmg` and drag *Edit CoCo* to Applications. The app
+  isn't notarized by Apple, so the first time macOS refuses to open it:
+  open *System Settings > Privacy & Security*, scroll down and click
+  *Open Anyway* (on older macOS, right-click the app and choose *Open*).
+  Or unzip the `.zip` for your Mac anywhere and run *Edit CoCo* from the
+  folder; nothing is installed, and the same first-time steps apply.
+- **Linux, `.deb`**: double-click it, or run
+  `sudo apt install ./edit-coco-0.1.1-linux-x86_64.deb`. *Edit CoCo*
+  appears in the applications menu; `sudo apt remove edit-coco` removes it.
+- **Linux, `.tar.gz`**: unpack it and run `./install.sh` in its folder.
+  That puts the program in `~/.local/bin` and adds *Edit CoCo* to your
+  applications menu with its icon. Or just run `./edit-coco` from the
+  folder.
+
+**Sample files** come with every package. Help > Copy Samples... copies
+them into an *Edit CoCo Samples* folder inside the folder you choose
+(where the program is installed may be read-only), asking before it
+replaces a file that differs.
+
+There is no Snap package: Snaps can't reach network drives or folders
+outside your home folder, which CoCo files often live on.
+
 ## Usage
 
 ```
