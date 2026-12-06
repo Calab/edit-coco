@@ -50,6 +50,9 @@ pub enum Purpose {
     /// Choose the format to save in; the buttons are the formats' names,
     /// then Cancel.
     SaveAsFormat,
+    /// Save As, before the file dialog: the type to save as; the buttons
+    /// are the formats' names, then Cancel.
+    SaveAsType,
     /// Export as text: 0 = machine font, 1 = standard Unicode, 2 = ASCII,
     /// 3 = Cancel.
     Export,
@@ -157,16 +160,29 @@ impl Dialog {
     }
 
     /// Buttons: 0 = Side 0, 1 = Side 1, 2 = Cancel.
-    pub fn keep_attributes(name: &str) -> Self {
+    pub fn keep_attributes(name: &str, text: bool) -> Self {
+        let kind = if text {
+            "A text file"
+        } else {
+            "A BASIC program"
+        };
         Self {
             purpose: Purpose::KeepAttributes,
             title: "Keep the attributes?".into(),
             text: format!(
                 "{name} has character attributes (colours, underline, flash).\n\
-                 A text file can't hold them. Save as a .SCR screen file to keep\n\
-                 them, or as text and lose them."
+                 {kind} can't hold them. Save as a .SCR screen file to keep\n\
+                 them, or without them and lose them."
             ),
-            buttons: vec!["Save as .SCR", "Save as text", "Cancel"],
+            buttons: vec![
+                "Save as .SCR",
+                if text {
+                    "Save as text"
+                } else {
+                    "Save as BASIC"
+                },
+                "Cancel",
+            ],
             focus: 0,
             cancel: 2,
             button_rects: Vec::new(),
@@ -174,7 +190,7 @@ impl Dialog {
     }
 
     /// Buttons: 0 = change to the screen format, 1 = stay text.
-    pub fn attributes_in_text(text_ext: &str, screen_ext: &str) -> Self {
+    pub fn attributes_in_text(text_ext: &str, screen_ext: &str, text: bool) -> Self {
         Self {
             purpose: Purpose::AttributesInText,
             title: "Attributes".into(),
@@ -182,7 +198,14 @@ impl Dialog {
                 "{text_ext} does not support attributes.\n\
                  Change this document to {screen_ext}?"
             ),
-            buttons: vec!["Change format", "Keep as text"],
+            buttons: vec![
+                "Change format",
+                if text {
+                    "Keep as text"
+                } else {
+                    "Keep as BASIC"
+                },
+            ],
             focus: 0,
             cancel: 1,
             button_rects: Vec::new(),
@@ -386,6 +409,23 @@ impl Dialog {
             text: format!("Save {file_name} as:"),
             buttons,
             focus: 0,
+            cancel,
+            button_rects: Vec::new(),
+        }
+    }
+
+    /// Save As asks the type first, so the file dialog's name can carry its
+    /// extension. `focus` is the current format's button.
+    pub fn save_as_type(formats: Vec<&'static str>, focus: usize) -> Self {
+        let cancel = formats.len();
+        let mut buttons = formats;
+        buttons.push("Cancel");
+        Self {
+            purpose: Purpose::SaveAsType,
+            title: "Save As".into(),
+            text: "Save as which type?\nThe file name's extension follows the type.".into(),
+            buttons,
+            focus,
             cancel,
             button_rects: Vec::new(),
         }

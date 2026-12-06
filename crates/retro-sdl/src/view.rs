@@ -55,7 +55,14 @@ impl App {
                 let (text, address) = (colors.text, colors.codes);
                 for (r, row) in rows.iter().skip(top).take(f.layout.rows).enumerate() {
                     let col = f.layout.left_margin;
-                    for (i, (&code, &rev)) in row.codes.iter().zip(&row.reversed).enumerate() {
+                    for (i, ((&code, &rev), &ctl)) in row
+                        .codes
+                        .iter()
+                        .zip(&row.reversed)
+                        .zip(&row.control)
+                        .enumerate()
+                    {
+                        let text = if ctl { Color::RGB(255, 0, 0) } else { text };
                         // Characters with colours of their own (the CoCo's
                         // graphics blocks) keep them.
                         if let Some((blk, paper)) = self.sys.machine.cell_colors(code) {

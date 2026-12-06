@@ -128,23 +128,32 @@ start the editor without a file and use File > Open.
   only added when you type, press Enter or Tab, or paste.
 - Line numbers (Shift+F4), Find and Replace, Go to Line, undo and redo, and Print to
   PDF (monochrome, or in colour with the screen's paper or on white,
-  attributes and graphics blocks included). Text boxes in the panels have
-  undo (Ctrl+Z) and mouse selection.
+  attributes and graphics blocks included).
 
-## Function keys
+## Hot keys
 
 | Key | Does |
 |-----|------|
 | F1 | Keyboard help |
 | F2 | Save |
-| F3 / Shift+F3 | Find next / find previous |
-| F4 / Shift+F4 | Fixed columns or the window's width / line numbers on or off |
+| F3 | Find next |
+| Shift F3 | Find previous |
+| F4 | Fixed columns or the window's width |
+| Shift F4 | Line numbers on or off |
 | F5 | Free cursor on or off |
-| F6 / Shift+F6 | 32 columns: orange or green screen / normal or inverse colours. 40 and 80 columns: text colour / background colour |
-| F7 | Character set: lower case or inverse (32 columns) |
+| F6 | 32 columns: orange or green screen. 40 and 80 columns: text colour |
+| Shift F6 | 32 columns: Normal or inverse colours. 40 and 80 columns: background colour |
+| F7 | 32 column character set: lower case or inverse |
 | F8 | Hex view |
 | F9 | Preferences |
 | F10 | Menus |
+| CTRL + | Zoom in |
+| CTRL - | Zoom out |
+| ALT 1-8 | Set forground color attribute |
+| ALT 0 | Reset foreground color attribute |
+| Shift ALT 1-8 | Set background color attribute |
+| Shift ALT 0 | Reset background color attribute |
+| CTRL , | Preferences |
 
 On a Mac the same functions are also on the left Option and Command keys with
 a letter (the right Option is the attribute key): F1 ⌥⌘K, F4 ⌥⌘C, Shift+F4

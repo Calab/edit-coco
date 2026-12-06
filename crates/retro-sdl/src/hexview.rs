@@ -6,11 +6,13 @@
 use crate::app::App;
 
 /// One screen row: its codes, and how many of the first are the address.
-/// `reversed` marks the cells drawn in reverse video (a byte of $80 or
-/// more in the character column), one for each code.
+/// `reversed` marks the cells drawn in reverse video (see `hex_rows`),
+/// one for each code.
 pub struct HexRow {
     pub codes: Vec<u8>,
     pub reversed: Vec<bool>,
+    /// Cells drawn in red (bytes with no plain character).
+    pub control: Vec<bool>,
     pub address: usize,
 }
 
@@ -50,11 +52,12 @@ impl App {
         // characters, Tab switching between them.
         let narrow = cols < 5 + per_row * 3 + per_row;
         let mut out = Vec::new();
-        let mut push = |codes: Vec<u8>, reversed: Vec<bool>, address: usize| {
+        let mut push = |codes: Vec<u8>, reversed: Vec<bool>, control: Vec<bool>, address: usize| {
             for (i, chunk) in codes.chunks(cols).enumerate() {
                 out.push(HexRow {
                     codes: chunk.to_vec(),
                     reversed: reversed[i * cols..i * cols + chunk.len()].to_vec(),
+                    control: control[i * cols..i * cols + chunk.len()].to_vec(),
                     address: if i == 0 { address } else { 0 },
                 });
             }
@@ -69,11 +72,11 @@ impl App {
         };
         if program && bytes.len() >= 2 {
             let t = text(&format!("Loads at ${load:04X}"));
-            push(t.clone(), vec![false; t.len()], 0);
+            push(t.clone(), vec![false; t.len()], vec![false; t.len()], 0);
         }
         if data.is_empty() {
             let t = text("(no bytes)");
-            push(t.clone(), vec![false; t.len()], 0);
+            push(t.clone(), vec![false; t.len()], vec![false; t.len()], 0);
         }
         for (n, row) in data.chunks(per_row).enumerate() {
             let at = (load + n * per_row) & 0xFFFF;
@@ -92,7 +95,7 @@ impl App {
             }
             if !show_chars {
                 let none = vec![false; codes.len()];
-                push(codes, none, 4);
+                push(codes, none.clone(), none, 4);
                 continue;
             }
             // Short last row: the characters stay in their column.
@@ -103,9 +106,26 @@ impl App {
             // The characters are what writing each byte to the screen
             // would show (the byte is a screen code, not a host character).
             let mut reversed = vec![false; codes.len()];
-            codes.extend(row.iter().map(|&b| m.code_for_screen_code(b)));
-            reversed.extend(row.iter().map(|&b| m.screen_code_reversed(b)));
-            push(codes, reversed, if show_address { 4 } else { 0 });
+            // Bytes with no plain character. $00-$1F: reversed red, as the byte
+            // + 64. 40/80 columns also: $80-$9F reversed red as the byte
+            // - 64; $A0-$FF red as the byte - 128 (on 32 columns those are
+            // graphics blocks).
+            let wide = m.screen_code_reversed(0x80);
+            // (character code, reversed, red)
+            let cell = |b: u8| -> (u8, bool, bool) {
+                match (wide, b) {
+                    (_, 0..=0x1F) => (b + 64, true, true),
+                    (true, 0x80..=0x9F) => (b - 64, true, true),
+                    (true, 0xA0..=0xFF) => (b - 128, false, true),
+                    _ => (b, false, false),
+                }
+            };
+            let cells: Vec<(u8, bool, bool)> = row.iter().map(|&b| cell(b)).collect();
+            let mut red = vec![false; codes.len()];
+            codes.extend(cells.iter().map(|c| m.code_for_screen_code(c.0)));
+            reversed.extend(cells.iter().map(|c| c.1));
+            red.extend(cells.iter().map(|c| c.2));
+            push(codes, reversed, red, if show_address { 4 } else { 0 });
         }
         out
     }

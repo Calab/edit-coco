@@ -67,6 +67,9 @@ struct PendingSave {
     too_big_ok: bool,
     /// The user agreed to save text without its character attributes.
     attrs_ok: bool,
+    /// Save As, before the file dialog: run the format's checks and
+    /// warnings with a stand-in name, then show the dialog.
+    preflight: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -238,6 +241,14 @@ pub struct App {
     pub format: &'static dyn FileFormat,
     /// A save waiting for an answer in a dialog.
     pending_save: Option<PendingSave>,
+    /// Save As: the type chosen before the file dialog, and what to do
+    /// after the save.
+    save_as_format: Option<&'static dyn FileFormat>,
+    save_as_then: Option<After>,
+    /// What the user agreed to before the file dialog: save despite the
+    /// format's warning, a program too big for its memory, and text
+    /// without its attributes.
+    save_as_ok: (bool, bool, bool),
     /// The attribute change waiting for the answer to "change to .SCR?":
     /// applied on Change, dropped on Keep as text.
     pending_attr: Option<(EditAction, bool, Layout)>,
@@ -303,8 +314,8 @@ pub struct App {
     find_dragging: bool,
     /// The character set changed, so the glyph texture must be rebuilt.
     pub charset_changed: bool,
-    /// When the flashing cursor last started its "on" half: at each key
-    /// press, typed text or click (not mouse movement).
+    /// When the flashing started. It is never reset, so the flash keeps
+    /// its rhythm as the cursor moves or you type.
     pub(crate) flash_start: Instant,
 }
 
@@ -382,6 +393,9 @@ impl App {
             dir_sel: Sel::default(),
             format,
             pending_save: None,
+            save_as_format: None,
+            save_as_then: None,
+            save_as_ok: (false, false, false),
             pending_attr: None,
             pending_open: None,
             hex: None,
@@ -499,12 +513,6 @@ impl App {
         c
     }
 
-    /// A key press or typed text: show the flashing cursor now and
-    /// start its flashing over.
-    pub fn restart_flash(&mut self) {
-        self.flash_start = Instant::now();
-    }
-
     /// How long the event loop may sleep before the flashing cursor needs
     /// it.
     pub fn next_wakeup(&self) -> Option<Duration> {
@@ -520,7 +528,6 @@ impl App {
     }
 
     /// Whether the cursor shows now: in the first half of each flash.
-    /// Each key press starts it on.
     pub fn cursor_visible(&self) -> bool {
         // A colour-changing cursor is always there.
         matches!(self.sys.machine.cursor_style(), CursorStyle::Cycle(_))
@@ -1136,9 +1143,15 @@ impl App {
     /// (macOS needs dialogs on the main thread, and stays responsive there.)
     fn start_file_job(&mut self, kind: FileJobKind) {
         let d = match kind {
-            FileJobKind::SaveAs { .. } => self
-                .file_dialog("Save As", true)
-                .set_file_name(self.save_name()),
+            FileJobKind::SaveAs { .. } => {
+                let name = match self.save_as_format {
+                    Some(f) if !format::same(f, self.format) => {
+                        with_extension_like(&self.save_name(), f.extension())
+                    }
+                    _ => self.save_name(),
+                };
+                self.file_dialog("Save As", true).set_file_name(name)
+            }
             FileJobKind::SaveListingAs => self
                 .file_dialog("Save Listing As", true)
                 .set_file_name(self.listing_name()),
@@ -1262,6 +1275,9 @@ impl App {
             Err(mpsc::TryRecvError::Disconnected) => None,
         };
         let kind = job.kind;
+        if result.is_none() {
+            self.save_as_format = None;
+        }
         self.file_job = None;
         self.message = None;
         match (kind, result) {
@@ -1309,6 +1325,7 @@ impl App {
                 overwrite: false,
                 too_big_ok: false,
                 attrs_ok: false,
+                preflight: false,
             }),
             (FileJobKind::Export(kind), Some(path)) => self.export_to(&path, kind),
             (_, None) => {} // cancelled
@@ -1428,9 +1445,98 @@ impl App {
                 overwrite: false,
                 too_big_ok: false,
                 attrs_ok: false,
+                preflight: false,
             }),
-            _ => self.start_file_job(FileJobKind::SaveAs { then }),
+            _ => self.ask_save_type(then),
         }
+    }
+
+    /// Save As: ask the type first (the file dialog can't change the name
+    /// when its own type changes), then show the dialog with that
+    /// extension on the name.
+    fn ask_save_type(&mut self, then: Option<After>) {
+        let formats: Vec<&'static dyn FileFormat> = self
+            .sys
+            .machine
+            .formats()
+            .iter()
+            .copied()
+            .filter(|f| f.can_encode())
+            .collect();
+        if formats.is_empty() {
+            return self.start_file_job(FileJobKind::SaveAs { then });
+        }
+        let current = if self.format.can_encode() {
+            self.format
+        } else {
+            self.sys.machine.text_format()
+        };
+        let focus = formats
+            .iter()
+            .position(|f| format::same(*f, current))
+            .unwrap_or(0);
+        self.save_as_then = then;
+        self.dialog = Some(Dialog::save_as_type(
+            formats.iter().map(|f| f.name()).collect(),
+            focus,
+        ));
+    }
+
+    /// Save As with the type already chosen: the name keeps its extension
+    /// if the type uses it, else gets the type's.
+    fn save_as_chosen(&mut self, target: Source, f: &'static dyn FileFormat, then: Option<After>) {
+        let ext = target.extension().unwrap_or_default().to_ascii_uppercase();
+        let text = self.sys.machine.text_format();
+        let uses = |g: &dyn FileFormat| {
+            g.extension() == ext
+                || g.extensions()
+                    .iter()
+                    .chain(g.shared_extensions())
+                    .any(|x| x.eq_ignore_ascii_case(&ext))
+        };
+        let keep = !ext.is_empty()
+            && if format::same(f, text) {
+                // Text takes any extension no other writable type claims.
+                !self
+                    .sys
+                    .machine
+                    .formats()
+                    .iter()
+                    .any(|g| !format::same(*g, text) && g.can_encode() && uses(*g))
+            } else {
+                uses(f)
+            };
+        let named = if keep {
+            target.clone()
+        } else {
+            target.with_extension(f.extension())
+        };
+        let (confirmed, too_big_ok, attrs_ok) = std::mem::take(&mut self.save_as_ok);
+        let save = PendingSave {
+            target: named.clone(),
+            replace: matches!(named, Source::File(_)),
+            format: f,
+            then,
+            confirmed,
+            overwrite: false,
+            too_big_ok,
+            attrs_ok,
+            preflight: false,
+        };
+        if let Source::File(path) = &named
+            && !keep
+            && path.exists()
+        {
+            // The OS dialog asked about the name as typed, not this one.
+            let folder = path
+                .parent()
+                .and_then(|p| p.file_name())
+                .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+            self.dialog = Some(Dialog::replace_in_image(&named.name(), &folder));
+            self.pending_save = Some(save);
+            return;
+        }
+        self.save_to(save);
     }
 
     /// Save As chose `path`: pick the format from its extension.
@@ -1451,6 +1557,9 @@ impl App {
     /// of [`App::save_as_to`]. A file already in a disk image is replaced
     /// only after asking (the OS dialog has asked about other files).
     fn save_as_target(&mut self, target: Source, then: Option<After>) {
+        if let Some(f) = self.save_as_format.take() {
+            return self.save_as_chosen(target, f, then);
+        }
         let text = self.sys.machine.text_format();
         // A name without an extension gets the format's own (the
         // document's format, or text if that can't be saved).
@@ -1493,6 +1602,7 @@ impl App {
                     overwrite: false,
                     too_big_ok: false,
                     attrs_ok: false,
+                    preflight: false,
                 });
                 return;
             }
@@ -1516,6 +1626,7 @@ impl App {
             overwrite: false,
             too_big_ok: false,
             attrs_ok: false,
+            preflight: false,
         };
         if uses(&text) {
             return self.save_to(pending(text));
@@ -1583,10 +1694,10 @@ impl App {
         if !save.attrs_ok
             && self.sys.machine.attr_default().is_some()
             && self.editor.doc.has_attrs()
-            && format::same(save.format, self.sys.machine.text_format())
-            && screen.is_some()
+            && screen.is_some_and(|s| !format::same(save.format, s))
         {
-            self.dialog = Some(Dialog::keep_attributes(&save.target.name()));
+            let text = format::same(save.format, self.sys.machine.text_format());
+            self.dialog = Some(Dialog::keep_attributes(&save.target.name(), text));
             self.pending_save = Some(save);
             return;
         }
@@ -1646,6 +1757,7 @@ impl App {
         // Another program changed the file (or the disk image it's in)
         // since it was read here.
         if !save.overwrite
+            && !save.preflight
             && self.source.as_ref().map(Source::host) == Some(save.target.host())
             && self.changed_on_disk()
         {
@@ -1686,6 +1798,13 @@ impl App {
             self.dialog = Some(Dialog::save_warning(save.format.name(), warning));
             self.pending_save = Some(save);
             return;
+        }
+        if save.preflight {
+            // Everything the format needs to say has been said: choose the
+            // file.
+            self.save_as_format = Some(save.format);
+            self.save_as_ok = (save.confirmed, save.too_big_ok, save.attrs_ok);
+            return self.start_file_job(FileJobKind::SaveAs { then: save.then });
         }
         match self.write_source(
             &save.target,
@@ -1839,6 +1958,32 @@ impl App {
                     self.save_to(save);
                 }
             }
+            Purpose::SaveAsType => {
+                let then = self.save_as_then.take();
+                let name = d.buttons.get(button).copied();
+                let chosen = self
+                    .sys
+                    .machine
+                    .formats()
+                    .iter()
+                    .copied()
+                    .find(|f| f.can_encode() && Some(f.name()) == name);
+                if let Some(f) = chosen {
+                    // Warn about the type now, before a file is chosen.
+                    let name = with_extension_like(&self.save_name(), f.extension());
+                    self.save_to(PendingSave {
+                        target: Source::File(PathBuf::from(name)),
+                        replace: false,
+                        format: f,
+                        then,
+                        confirmed: false,
+                        overwrite: false,
+                        too_big_ok: false,
+                        attrs_ok: false,
+                        preflight: true,
+                    });
+                }
+            }
             Purpose::SaveAsFormat => {
                 let name = d.buttons.get(button).copied();
                 let chosen = self
@@ -1850,6 +1995,8 @@ impl App {
                     .find(|f| Some(f.name()) == name);
                 if let (Some(f), Some(mut save)) = (chosen, self.pending_save.take()) {
                     save.format = f;
+                    // DOC.TXT saved as BASIC becomes DOC.BAS.
+                    save.target = save.target.with_extension(f.extension());
                     self.save_to(save);
                 }
             }
@@ -2031,6 +2178,7 @@ impl App {
             overwrite: false,
             too_big_ok: false,
             attrs_ok: false,
+            preflight: false,
         });
     }
 
@@ -4148,7 +4296,7 @@ impl App {
             Import => self.guard(After::Import),
             ReopenAs => self.reopen_as(),
             Save => self.save(None),
-            SaveAs => self.start_file_job(FileJobKind::SaveAs { then: None }),
+            SaveAs => self.ask_save_type(None),
             SaveListingAs => self.start_file_job(FileJobKind::SaveListingAs),
             Export => self.dialog = Some(Dialog::export(&self.file_name())),
             Print => self.open_print(),
@@ -4588,9 +4736,9 @@ impl App {
         if action != EditAction::None {
             self.message = None;
         }
+        let text_doc = format::same(self.format, self.sys.machine.text_format());
         if matches!(action, EditAction::Attr(_))
-            && self.format.supports_attributes()
-            && format::same(self.format, self.sys.machine.text_format())
+            && (text_doc || !self.format.supports_attributes())
             && self.sys.machine.attr_default().is_some()
             && let Some(screen) = self.screen_format()
         {
@@ -4599,6 +4747,7 @@ impl App {
             self.dialog = Some(Dialog::attributes_in_text(
                 self.format.extension(),
                 screen.extension(),
+                text_doc,
             ));
             return true;
         }
