@@ -9,10 +9,12 @@ built from Edit Atari (`~/Coding/edit_atari`); all three are maintained
 separately. The README describes the features for users; older plans and
 hand-off notes are in `private/notes/`.
 
-## Status (2026-12-05)
-Version 0.2.1 (released 2026-12-05; 0.2.0 on the same day, 0.1.1 and 0.1.0 were released on
+## Status (2026-12-06)
+Version 0.3.0 (released 2026-12-06; 0.2.1 and 0.2.0 on 2026-12-05, 0.1.1 and 0.1.0 were released on
 2026-12-03; 0.1.1 uses coco-disk from crates.io). Builds, runs, and passes
-fmt / clippy / tests; `git log` has each step. 0.2.0 added the free
+fmt / clippy / tests; `git log` has each step. 0.3.0: Save As asks the type
+first, attributes in BASIC ask to change to SCR, the CoCo 3's high bytes and
+control characters on 40/80 columns, hex view colours. 0.2.0 added the free
 cursor, the standard F keys and Mac chords, attributes kept on copy and
 paste, the "change to SCR?" prompt, Save As extensions, the status bar's
 format and extension, and hex view changes. Steve has tested the
