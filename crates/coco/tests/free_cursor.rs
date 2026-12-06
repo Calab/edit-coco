@@ -114,3 +114,23 @@ fn left_from_the_start_of_a_line_goes_to_the_edge_of_the_line_before() {
     press(&mut e, &l, &m, EditAction::MoveLeft, 40);
     assert_eq!(e.free_offset(), (0, 38));
 }
+
+#[test]
+fn paste_overwrites_only_in_overwrite_mode() {
+    let (mut e, l, _m) = setup(&["ABCDEFG"]);
+    e.doc.set_cursor(Pos { line: 0, col: 2 });
+    e.paste(&[b"xy".to_vec()], &l);
+    assert_eq!(e.doc.line(0), b"ABxyCDEFG");
+    e.doc.overwrite = true;
+    e.doc.set_cursor(Pos { line: 0, col: 2 });
+    e.paste(&[b"12".to_vec()], &l);
+    assert_eq!(e.doc.line(0), b"AB12CDEFG");
+    // Never past the end of the line.
+    e.doc.set_cursor(Pos { line: 0, col: 8 });
+    e.paste(&[b"123".to_vec()], &l);
+    assert_eq!(e.doc.line(0), b"AB12CDEF123");
+    // A selection is replaced, not overwritten further.
+    e.select_range(Pos { line: 0, col: 0 }, Pos { line: 0, col: 2 }, &l);
+    e.paste(&[b"Z".to_vec()], &l);
+    assert_eq!(e.doc.line(0), b"Z12CDEF123");
+}

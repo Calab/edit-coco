@@ -326,14 +326,37 @@ impl Editor {
     ) {
         self.checkpoint(None);
         self.realize();
+        let replacing = self.selection().is_some();
         self.delete_selection();
         let start = self.doc.cursor();
+        // Overwrite mode with nothing selected: the pasted text replaces
+        // what is under it (never past the end of a line).
+        let over = self.doc.overwrite && !replacing;
+        if over {
+            self.overwrite_ahead(text.first().map_or(0, |t| t.len()));
+        }
         self.doc.insert_text(text);
+        if over && text.len() > 1 {
+            self.overwrite_ahead(text.last().map_or(0, |t| t.len()));
+        }
         if let Some(a) = attrs {
             self.doc.put_attrs(start, a);
         }
         self.anchor = None;
         self.scroll_to_cursor(layout);
+    }
+
+    /// Delete up to `n` codes after the cursor, stopping at the line's end.
+    fn overwrite_ahead(&mut self, n: usize) {
+        let at = self.doc.cursor();
+        let end = (at.col + n).min(self.doc.line(at.line).len());
+        self.doc.delete_range(
+            at,
+            Pos {
+                line: at.line,
+                col: end,
+            },
+        );
     }
 
     /// Select from `a` to `b` (the cursor ends at `b`) and show it.
