@@ -63,7 +63,9 @@ impl Coco {
             .builtin
             .get_mut(charset)
             .ok_or("no such character set")?;
-        *slot = font::set_from_outline(file)?;
+        let mut set = font::set_from_outline(file)?;
+        font::break_pipe(&mut set);
+        *slot = set;
         Ok(())
     }
 
@@ -77,12 +79,29 @@ impl Coco {
         let set = self.fonts[i].as_ref().unwrap_or(&self.builtin[i]);
         let blank = [0; GLYPH_ROWS];
         match code {
-            0x20..=0x7E if self.model.vdg => set[usize::from(code)],
-            0x20..=0x7E => font::crop8(&set[usize::from(code)]),
+            // 32 columns, as on the 40/80 screens, 94-96 are the up arrow,
+            // left arrow and caret. In the inverse set 96-127 are the inverse
+            // of 64-95: 96 is an inverse @, 123-125 inverse [ \ ] and 126 an inverse
+            // up arrow.
+            0x60 if self.model.vdg && i == INVERSE => set[64].map(|row| !row),
+            0x7E if self.model.vdg && i == INVERSE => set[font::UP_ARROW].map(|row| !row),
+            0x7B..=0x7D if self.model.vdg && i == INVERSE => {
+                set[usize::from(code) - 32].map(|row| !row)
+            }
+            0x20..=0x7E if self.model.vdg => set[font::ascii_slot(code)],
+            0x20..=0x7E => font::crop8(&set[font::ascii_slot(code)]),
+            // 127 on 32 columns: an underscore in the lower case set, the
+            // inverse set's left arrow in the inverse one.
+            0x7F if self.model.vdg && i == LOWERCASE => set[95],
+            0x7F if self.model.vdg => set[font::LEFT_ARROW].map(|row| !row),
             0x80..=0xFF if self.model.vdg => font::block(code & 15),
-            // Not on the 40 and 80 column screens, but they show as blocks
-            // (the codes are in the text, and in the Find box).
-            0x80..=0xFF => font::block8(code & 15),
+            // 40 and 80 columns: $80-$9F are accented characters, $A0-$FF
+            // the ASCII characters for the byte less 128 (not graphics).
+            0x80..=0x9F => font::crop8_accented(&set[usize::from(code)]),
+            0xA0..=0xFE => font::crop8(&set[font::ascii_slot(code - 128)]),
+            // The CoCo 3 draws a bar along the bottom for 127 (and 255).
+            0x7F => font::BAR8,
+            0xFF => font::BAR8,
             _ => blank,
         }
     }
@@ -152,7 +171,7 @@ impl Machine for Coco {
     }
 
     fn is_control(&self, code: u8) -> bool {
-        code < 0x20 || code == 0x7F
+        code < 0x20
     }
 
     fn narrow_pixels(&self) -> bool {
@@ -176,9 +195,11 @@ impl Machine for Coco {
         }
     }
 
-    /// Graphics blocks draw in the colour in their code, on black.
+    /// Graphics blocks (32 columns) draw in the colour in their code, on
+    /// black.
     fn cell_colors(&self, code: u8) -> Option<(palette::Rgb, palette::Rgb)> {
-        (code >= 0x80).then(|| (palette::VDG[usize::from(code >> 4) & 7], (0, 0, 0)))
+        (self.model.vdg && code >= 0x80)
+            .then(|| (palette::VDG[usize::from(code >> 4) & 7], (0, 0, 0)))
     }
 
     /// 40 and 80 columns: the screen's text on its background.
@@ -192,7 +213,10 @@ impl Machine for Coco {
     /// (in reverse video, see `screen_code_reversed`).
     fn code_for_screen_code(&self, s: u8) -> u8 {
         let c = if self.model.vdg { s } else { s & 0x7F };
-        if (0x20..0x7F).contains(&c) || (self.model.vdg && c >= 0x80) {
+        if (0x20..0x7F).contains(&c)
+            || (!self.model.vdg && c == 0x7F)
+            || (self.model.vdg && c >= 0x80)
+        {
             c
         } else {
             b' '
@@ -367,11 +391,11 @@ mod tests {
         assert!(m.narrow_pixels());
         assert_eq!(m.glyph_height(), 8);
         assert_eq!(m.options().len(), 2);
-        // Blocks typed in the 32 column screen still show here.
-        assert_eq!(m.cell_colors(0xFF).unwrap().0, palette::VDG[7]);
-        assert_eq!(m.glyph(0xFF)[..8], [0xFF; 8]);
-        assert_eq!(m.glyph(0x81)[0], 0);
-        assert_eq!(m.glyph(0x81)[7], 0x0F);
+        // Bytes of $80 or more are characters here, not blocks.
+        assert_eq!(m.cell_colors(0xFF), None);
+        assert_eq!(m.glyph(0xC1), m.glyph(b'A'));
+        assert_eq!(m.glyph(0xA1), m.glyph(b'!'));
+        assert_eq!(m.glyph(0x80), m.charset_glyph(0, 0x80));
         // Black on green until changed.
         assert_eq!(
             m.screen_look().unwrap()[..2],
@@ -390,5 +414,111 @@ mod tests {
         let mut other = Coco::new(&COCO_32);
         other.set_option_values(&m.option_values());
         assert_eq!(other.screen_look(), m.screen_look());
+    }
+}
+
+#[cfg(test)]
+mod accent_tests {
+    use super::*;
+    use crate::model::{COCO_32, COCO_40};
+
+    const WITH_T: &[u8] = include_bytes!("../../../assets/fonts/hotcoco/HotCoCoWithT.ttf");
+
+    #[test]
+    fn byte_127_on_32_columns_is_an_underscore_or_an_inverse_left_arrow() {
+        let mut m = Coco::new(&COCO_32);
+        m.set_builtin_outline(0, WITH_T).unwrap();
+        m.set_builtin_outline(
+            1,
+            include_bytes!("../../../assets/fonts/hotcoco/HotCoCo.ttf"),
+        )
+        .unwrap();
+        let set = font::set_from_outline(WITH_T).unwrap();
+        assert_eq!(m.charset_glyph(0, 0x7F), set[95], "the font's underscore");
+        let inverse = m.charset_glyph(1, 0x7F);
+        assert!(inverse.iter().any(|&r| r != 0));
+        assert_eq!(inverse[0], 0xFF, "inverse: the cell's blank rows are lit");
+    }
+
+    #[test]
+    fn thirty_two_columns_match_for_94_to_96_and_123_to_125() {
+        let mut m = Coco::new(&COCO_32);
+        let outline = include_bytes!("../../../assets/fonts/hotcoco/HotCoCoWithT.ttf");
+        m.set_builtin_outline(0, outline).unwrap();
+        m.set_builtin_outline(
+            1,
+            include_bytes!("../../../assets/fonts/hotcoco/HotCoCo.ttf"),
+        )
+        .unwrap();
+        let set = font::set_from_outline(outline).unwrap();
+        assert_eq!(m.charset_glyph(0, 94), set[font::UP_ARROW]);
+        assert_eq!(m.charset_glyph(0, 95), set[font::LEFT_ARROW]);
+        assert_eq!(m.charset_glyph(0, 96), set[94]);
+        // Lower case: braces and the bar as they are; inverse: the inverse
+        // of [ \ ].
+        assert_eq!(m.charset_glyph(0, b'{'), set[usize::from(b'{')]);
+        for (code, plain) in [(b'{', b'['), (b'|', b'\\'), (b'}', b']')] {
+            let inverse = m.charset_glyph(1, code);
+            let bracket = m.charset_glyph(1, plain);
+            assert_eq!(inverse, bracket.map(|row| !row));
+        }
+    }
+
+    #[test]
+    fn inverse_96_and_126_and_the_broken_pipe() {
+        let mut m = Coco::new(&COCO_32);
+        m.set_builtin_outline(0, WITH_T).unwrap();
+        m.set_builtin_outline(
+            1,
+            include_bytes!("../../../assets/fonts/hotcoco/HotCoCo.ttf"),
+        )
+        .unwrap();
+        assert_eq!(
+            m.charset_glyph(1, 0x60),
+            m.charset_glyph(1, b'@').map(|r| !r)
+        );
+        let up = m.charset_glyph(1, 94);
+        assert_eq!(m.charset_glyph(1, 0x7E), up.map(|r| !r));
+        // The pipe has a gap in the middle (lower case, 40 and 80 columns).
+        let pipe = m.charset_glyph(0, b'|');
+        assert_eq!((pipe[3], pipe[4], pipe[5]), (0x08, 0, 0x08));
+        let m40 = {
+            let mut m = Coco::new(&COCO_40);
+            m.set_builtin_outline(0, WITH_T).unwrap();
+            m
+        };
+        let pipe = m40.glyph(b'|');
+        assert_eq!((pipe[2], pipe[3], pipe[4]), (0x08, 0, 0x08));
+    }
+
+    #[test]
+    fn bytes_80_to_9f_are_accented_characters_on_40_columns() {
+        let mut m = Coco::new(&COCO_40);
+        m.set_builtin_outline(0, WITH_T).unwrap();
+        // Every accented character is in the font and different from a
+        // blank, and from the others.
+        let glyphs: Vec<_> = (0x80..=0x9Fu8).map(|b| m.glyph(b)).collect();
+        for (i, g) in glyphs.iter().enumerate() {
+            assert_ne!(*g, [0; 12], "byte {:#X} is blank", 0x80 + i);
+        }
+        for (i, g) in glyphs.iter().enumerate() {
+            assert!(!glyphs[..i].contains(g), "byte {:#X} repeats", 0x80 + i);
+        }
+        assert_eq!(m.glyph(0xE1), m.glyph(b'a'));
+        // Accents touch their letters: no blank row between inked rows.
+        for b in 0x80..=0x9Fu8 {
+            let g = m.glyph(b);
+            let (first, last) = (
+                g.iter().position(|&r| r != 0).unwrap(),
+                g.iter().rposition(|&r| r != 0).unwrap(),
+            );
+            assert!(g[first..=last].iter().all(|&r| r != 0), "byte {b:#X}");
+        }
+        // The CoCo 3's up arrow, left arrow and caret before `a`.
+        let set = font::set_from_outline(WITH_T).unwrap();
+        assert_eq!(m.glyph(94), font::crop8(&set[font::UP_ARROW]));
+        assert_eq!(m.glyph(95), font::crop8(&set[font::LEFT_ARROW]));
+        assert_eq!(m.glyph(96), font::crop8(&set[94]));
+        assert_eq!(m.glyph(0xE0), m.glyph(96));
     }
 }

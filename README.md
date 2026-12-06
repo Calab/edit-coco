@@ -99,6 +99,11 @@ start the editor without a file and use File > Open.
   `Q W E R T Y / A S D F G / Z X C V B` types the sixteen patterns, Q being
   the empty block. On a Mac CTRL is either Control key (Preferences can leave
   the left one to macOS). The left Ctrl keeps the editor's shortcuts.
+- **Characters the PC keyboard lacks**: CTRL+`-` types 127, the underscore
+  (a bar along the bottom of the cell on 40 and 80 columns), and CTRL+`6` the
+  caret (96). The PC's `^` and `_` type 94 and 95, which the 40 and 80 column
+  screens draw as the up and left arrows. Bytes $80-$9F are accented
+  characters there and $A0-$FF repeat $20-$7F, as on a real CoCo 3.
 - **40 and 80 columns**: black text on a background you choose (View >
   Text / Background, F6 / Shift+F6), a blinking underline cursor, and a character attribute
   for each character: the right Alt with 1-8 sets the text colour for what

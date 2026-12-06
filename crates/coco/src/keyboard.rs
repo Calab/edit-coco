@@ -5,7 +5,7 @@
 //! the editor's shortcuts) types the 32-column screen's graphics blocks:
 //! CTRL+0 cycles the colour, and the keys Q W E R T Y, A S D F G and Z X C
 //! V B (the CoCo's own 16 keys from Q to B) type the 16 blocks in it, the
-//! empty block on Q.
+//! empty block on Q. CTRL+- types 127 (the underscore) and CTRL+6 the caret (96).
 
 use retro_core::{AttrChange, EditAction, Key, KeyInput, KeyboardRules};
 
@@ -63,6 +63,12 @@ impl CocoKeyboard {
                 _ => EditAction::None,
             },
             Key::Char(_) | Key::Function(_) | Key::Escape | Key::Alt(_) => EditAction::None,
+            // Right Ctrl+- and +6 type the codes no PC key does: 127, the
+            // CoCo 3's underscore (a bar at the bottom of the cell), and
+            // 96, the caret. (94 and 95, the up and left arrows, are the
+            // PC's ^ and _.)
+            Key::Control('-') => EditAction::Insert(127),
+            Key::Control('6') => EditAction::Insert(96),
             Key::Control('0') if self.model.vdg => {
                 self.colour = (self.colour + 1) % 8;
                 EditAction::None
@@ -171,6 +177,18 @@ mod tests {
             .collect();
         for (n, a) in codes.iter().enumerate() {
             assert_eq!(*a, EditAction::Insert(0x80 + n as u8));
+        }
+    }
+
+    #[test]
+    fn control_minus_and_6_type_127_and_96() {
+        for model in [&COCO_32, &COCO_40] {
+            let mut k = CocoKeyboard::new(model);
+            assert_eq!(ctrl(&mut k, Control('-')), EditAction::Insert(127));
+            assert_eq!(ctrl(&mut k, Control('6')), EditAction::Insert(96));
+            // The PC's ^ and _ type 94 and 95 as they always did.
+            assert_eq!(k.handle(KeyInput::plain(Char('^'))), EditAction::Insert(94));
+            assert_eq!(k.handle(KeyInput::plain(Char('_'))), EditAction::Insert(95));
         }
     }
 

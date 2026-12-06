@@ -2,13 +2,42 @@
 //! screen's cells), drawn from the HotCoCo fonts, and the 8-row version of
 //! them for 40 and 80 columns.
 //!
-//! A set holds 128 glyphs indexed by ASCII code; only $20-$7E are drawn
-//! from the font. The graphics blocks ($80-$FF) are made by [`block`].
+//! A set holds 160 glyphs: indexed by ASCII code ($20-$7E drawn from the
+//! font) and, from 128, the accented characters the 40 and 80 column
+//! screens show for bytes $80-$9F ([`ACCENTED`]). The 32-column screen's
+//! graphics blocks ($80-$FF) are made by [`block`].
 
 use retro_core::machine::{GLYPH_ROWS, Glyph};
 
-/// One character set: glyphs for codes 0-127.
+/// One character set: glyphs for codes 0-127, then for bytes $80-$9F.
 pub type Set = Vec<Glyph>;
+
+/// The glyphs a set holds.
+pub const SET_LEN: usize = 162;
+
+/// Where a set keeps the up and left arrows, which the 40 and 80 column
+/// screens show for ASCII 94 and 95 (see [`ascii_slot`]).
+pub const UP_ARROW: usize = 160;
+pub const LEFT_ARROW: usize = 161;
+
+/// The set slot for ASCII code `c` on the 40 and 80 column screens: the CoCo
+/// 3's font has an up arrow, a left arrow and a caret where ASCII has `^`,
+/// `_` and a backtick.
+pub fn ascii_slot(c: u8) -> usize {
+    match c {
+        94 => UP_ARROW,
+        95 => LEFT_ARROW,
+        96 => 94,
+        c => usize::from(c),
+    }
+}
+
+/// What the 40 and 80 column screens show for bytes $80-$9F (the bytes
+/// $A0-$FF show the ASCII character for the byte less 128).
+pub const ACCENTED: [char; 32] = [
+    'Ç', 'ü', 'é', 'â', 'ä', 'à', 'å', 'ç', 'ê', 'ë', 'è', 'ï', 'î', 'ß', 'Ä', 'Å', //
+    'Ó', 'æ', 'Æ', 'ô', 'ö', 'ø', 'û', 'ù', 'Ø', 'Ö', 'Ü', '§', '£', '±', '°', 'ƒ',
+];
 
 /// Placeholder glyphs, used until a font is loaded: a hollow box for
 /// every printable character.
@@ -19,9 +48,9 @@ pub fn placeholder() -> Set {
     for row in &mut boxed[2..8] {
         *row = 0x42;
     }
-    (0..128u8)
+    (0..SET_LEN as u8)
         .map(|c| {
-            if (0x21..0x7F).contains(&c) {
+            if (0x21..0x7F).contains(&c) || c >= 0x80 {
                 boxed
             } else {
                 [0; GLYPH_ROWS]
@@ -46,9 +75,20 @@ pub fn set_from_outline(file: &[u8]) -> Result<Set, String> {
     let ascent = font
         .horizontal_line_metrics(12.0)
         .map_or(8, |m| m.ascent.round() as i32);
-    let mut set = vec![[0u8; GLYPH_ROWS]; 128];
-    for n in 0x20..0x7Fu32 {
-        let c = char::from_u32(n).expect("ASCII");
+    let mut set = vec![[0u8; GLYPH_ROWS]; SET_LEN];
+    let chars = (0x20..0x7Fu32)
+        .map(|n| (n, char::from_u32(n).expect("ASCII")))
+        .chain(
+            ACCENTED
+                .iter()
+                .enumerate()
+                .map(|(i, &c)| (128 + i as u32, c)),
+        )
+        .chain([
+            (UP_ARROW as u32, '\u{2191}'),
+            (LEFT_ARROW as u32, '\u{2190}'),
+        ]);
+    for (n, c) in chars {
         if font.lookup_glyph_index(c) == 0 {
             continue;
         }
@@ -79,6 +119,49 @@ pub fn crop8(g: &Glyph) -> Glyph {
     let mut out = [0u8; GLYPH_ROWS];
     out[..7].copy_from_slice(&g[1..8]);
     out[7] = if g[9] != 0 { g[9] } else { g[8] };
+    out
+}
+
+/// The CoCo's `|` has a break in the middle: blank the middle of the
+/// bar (row 4 of 1-7), which is row 3 once cropped to 8 rows.
+pub fn break_pipe(set: &mut Set) {
+    set[usize::from(b'|')][4] = 0;
+}
+
+/// The bar along the bottom of the cell the 40 and 80 column screens draw
+/// for 127 (and 255).
+pub const BAR8: Glyph = [0, 0, 0, 0, 0, 0, 0, 0xFF, 0, 0, 0, 0];
+
+/// The 8-row glyph for an accented character. The 12-row font leaves a
+/// blank row between an accent and its letter; the CoCo 3's accents touch
+/// the letter, so the blank rows between inked ones are closed up. A
+/// capital's accent then keeps row 0 (the letter sits on row 7); anything
+/// else moves up a row like [`crop8`], so its baseline matches the plain
+/// characters. A glyph with a tail below the baseline (`ç`, `Ç`, `ƒ`) is
+/// cropped by [`crop8`].
+pub fn crop8_accented(g: &Glyph) -> Glyph {
+    if g[8..].iter().any(|&r| r != 0) {
+        return crop8(g);
+    }
+    let first = g[..8].iter().position(|&r| r != 0);
+    let last = g[..8].iter().rposition(|&r| r != 0);
+    let (Some(first), Some(last)) = (first, last) else {
+        return [0; GLYPH_ROWS];
+    };
+    // The inked rows from the first to the last, blank rows between them
+    // dropped, then the picture sits at the bottom of rows 0-7.
+    let rows: Vec<u8> = g[first..=last]
+        .iter()
+        .copied()
+        .filter(|&r| r != 0)
+        .collect();
+    let mut out = [0u8; GLYPH_ROWS];
+    out[8 - rows.len()..8].copy_from_slice(&rows);
+    if out[0] == 0 {
+        // Not a capital with an accent: up one row, as crop8 does.
+        out.copy_within(1..8, 0);
+        out[7] = 0;
+    }
     out
 }
 

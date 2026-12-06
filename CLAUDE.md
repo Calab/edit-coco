@@ -72,6 +72,20 @@ Linux, Windows and Mac Intel builds; untested by hand: the Apple silicon
   colour + bits (low to high: bottom right, bottom left, top right, top
   left). Right Ctrl+0 cycles the colour (status bar `GFX GRN`); right Ctrl
   + `Q W E R T Y / A S D F G / Z X C V B` types the 16 patterns (Q empty).
+- **Bytes $80-$FF on 40/80 columns** are text, as on a real CoCo 3 (Steve
+  checked the hardware): $80-$9F the accented characters in
+  `font::ACCENTED` (Ç ü é â ä à å ç ê ë è ï î ß Ä Å Ó æ Æ ô ö ø û ù Ø Ö Ü § £
+  ± ° ƒ), drawn by `font::crop8_accented` (accents touch their letters),
+  $A0-$FF the ASCII character for the byte less 128. Graphics blocks are 32
+  columns only (`cell_colors`), so a block pasted into 40/80 shows as its
+  character. ASCII 94-96 show ↑ ← ^ on 40/80 (`font::ascii_slot`); 32
+  columns the same, and in the inverse set 96 is an inverse @, 123-125 inverse [ \ ] and 126
+  an inverse up arrow (Steve checked the hardware). The `|` has a break in the
+  middle (`font::break_pipe`). Bytes 127
+  and 255 draw a bar along the bottom (`font::BAR8`); 127 on 32 columns is an
+  underscore (lower case set) or an inverse left arrow (inverse set). PC `^`
+  `_` and backtick type 94 95 96; right Ctrl+- types 127 and right Ctrl+6 96
+  (`CocoKeyboard::handle`).
 - **Keyboard:** machine CTRL is the right Ctrl (either Ctrl on a Mac;
   Preferences can leave the left one to macOS); the left Ctrl keeps the
   editor shortcuts (Cmd on a Mac). The left Alt is the system's (Alt+letter
