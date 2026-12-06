@@ -10,7 +10,7 @@ separately. The README describes the features for users; older plans and
 hand-off notes are in `private/notes/`.
 
 ## Status (2026-12-06)
-Version 0.3.0 (released 2026-12-06; 0.2.1 and 0.2.0 on 2026-12-05, 0.1.1 and 0.1.0 were released on
+Version 0.3.1 (released 2026-12-06; 0.3.0 the same day, 0.2.1 and 0.2.0 on 2026-12-05, 0.1.1 and 0.1.0 were released on
 2026-12-03; 0.1.1 uses coco-disk from crates.io). Builds, runs, and passes
 fmt / clippy / tests; `git log` has each step. 0.3.0: Save As asks the type
 first, attributes in BASIC ask to change to SCR, the CoCo 3's high bytes and
@@ -88,6 +88,13 @@ Linux, Windows and Mac Intel builds; untested by hand: the Apple silicon
   underscore (lower case set) or an inverse left arrow (inverse set). PC `^`
   `_` and backtick type 94 95 96; right Ctrl+- types 127 and right Ctrl+6 96
   (`CocoKeyboard::handle`).
+- **Accented characters** (`crates/coco/src/chars.rs`): bytes $80-$9F are
+  real Unicode letters on the clipboard and in Unicode / Standard exports,
+  the same on every screen (so copied from 40 columns they paste into 32 as
+  blocks). Every conversion must round-trip, so $A0-$FF and 127/255 stay in
+  the Private Use Area (never the ASCII look-alike). Typing, paste and Import
+  accept the CoCo's 32 letters, else the nearest ASCII (ñ -> n, curly
+  quotes); no match is skipped (typing, paste) or `?` (Import). No chords.
 - **Keyboard:** machine CTRL is the right Ctrl (either Ctrl on a Mac;
   Preferences can leave the left one to macOS); the left Ctrl keeps the
   editor shortcuts (Cmd on a Mac). The left Alt is the system's (Alt+letter

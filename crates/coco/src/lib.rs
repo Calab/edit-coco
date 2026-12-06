@@ -2,6 +2,7 @@
 //! and colours, the keyboard and the file formats.
 
 pub mod basic;
+pub mod chars;
 pub mod font;
 pub mod keyboard;
 pub mod machine;

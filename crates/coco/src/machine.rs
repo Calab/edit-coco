@@ -170,6 +170,44 @@ impl Machine for Coco {
         b' '
     }
 
+    /// Bytes $80-$9F go to the clipboard and exports as their accented
+    /// characters (the same on every screen, so a character copied from 40
+    /// columns pastes into 32 as the graphics block). Every other byte
+    /// outside ASCII stays in the Private Use Area: converting $A0-$FF to
+    /// the look-alike ASCII would not come back.
+    fn char_for_code(&self, code: u8) -> char {
+        match code {
+            0x20..=0x7E => code as char,
+            _ => crate::chars::accented(code)
+                .unwrap_or_else(|| char::from_u32(0xE000 + u32::from(code)).expect("private use")),
+        }
+    }
+
+    fn code_for_char(&self, c: char) -> Option<u8> {
+        match c as u32 {
+            0x20..=0x7E => Some(c as u8),
+            n @ 0xE000..=0xE0FF => Some((n - 0xE000) as u8),
+            _ => crate::chars::code_for_unicode(c),
+        }
+    }
+
+    /// Standard export: the accented characters as themselves, the
+    /// other bytes outside ASCII as `?` (counted).
+    fn export_standard(&self, line: &[u8]) -> (String, usize) {
+        let mut lost = 0;
+        let s = line
+            .iter()
+            .map(|&c| match c {
+                0x20..=0x7E => c as char,
+                _ => crate::chars::accented(c).unwrap_or_else(|| {
+                    lost += 1;
+                    '?'
+                }),
+            })
+            .collect();
+        (s, lost)
+    }
+
     fn is_control(&self, code: u8) -> bool {
         code < 0x20
     }
@@ -423,6 +461,29 @@ mod accent_tests {
     use crate::model::{COCO_32, COCO_40};
 
     const WITH_T: &[u8] = include_bytes!("../../../assets/fonts/hotcoco/HotCoCoWithT.ttf");
+
+    #[test]
+    fn characters_round_trip_between_bytes_and_unicode() {
+        let m = Coco::new(&COCO_40);
+        for b in 0..=255u8 {
+            assert_eq!(m.code_for_char(m.char_for_code(b)), Some(b), "byte {b:#X}");
+        }
+        // $80-$9F are real letters, $A0-$FF stay private.
+        assert_eq!(m.char_for_code(0x82), 'é');
+        assert_eq!(m.char_for_code(0xA1), '\u{E0A1}');
+        assert_eq!(m.char_for_code(0x7F), '\u{E07F}');
+        // Pasted letters: the CoCo's own, the nearest, or nothing.
+        assert_eq!(m.code_for_char('Ó'), Some(0x90));
+        assert_eq!(m.code_for_char('ñ'), Some(b'n'));
+        assert_eq!(m.code_for_char('\u{2019}'), Some(b'\''));
+        assert_eq!(m.code_for_char('€'), None);
+        // The standard export keeps the letters and loses the rest.
+        assert_eq!(
+            m.export_standard(&[0x82, b'a', 0xA1]),
+            ("éa?".to_string(), 1)
+        );
+        assert_eq!(m.export_unicode(&[0x82, 0xA1]), "é\u{E0A1}");
+    }
 
     #[test]
     fn byte_127_on_32_columns_is_an_underscore_or_an_inverse_left_arrow() {

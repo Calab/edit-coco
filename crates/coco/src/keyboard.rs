@@ -62,7 +62,12 @@ impl CocoKeyboard {
                 '0' => EditAction::Attr(AttrChange::Reset),
                 _ => EditAction::None,
             },
-            Key::Char(_) | Key::Function(_) | Key::Escape | Key::Alt(_) => EditAction::None,
+            // An accented letter the keyboard can type: the CoCo's own, or
+            // the nearest ASCII character.
+            Key::Char(c) => {
+                crate::chars::code_for_unicode(c).map_or(EditAction::None, EditAction::Insert)
+            }
+            Key::Function(_) | Key::Escape | Key::Alt(_) => EditAction::None,
             // Right Ctrl+- and +6 type the codes no PC key does: 127, the
             // CoCo 3's underscore (a bar at the bottom of the cell), and
             // 96, the caret. (94 and 95, the up and left arrows, are the
@@ -143,7 +148,17 @@ mod tests {
             k.handle(KeyInput::plain(Char('~'))),
             EditAction::Insert(b'~')
         );
-        assert_eq!(k.handle(KeyInput::plain(Char('é'))), EditAction::None);
+        // The CoCo 3's accented characters are bytes $80-$9F; letters it
+        // lacks become the nearest ASCII; what has no match types nothing.
+        assert_eq!(
+            k.handle(KeyInput::plain(Char('é'))),
+            EditAction::Insert(0x82)
+        );
+        assert_eq!(
+            k.handle(KeyInput::plain(Char('ñ'))),
+            EditAction::Insert(b'n')
+        );
+        assert_eq!(k.handle(KeyInput::plain(Char('€'))), EditAction::None);
         assert_eq!(k.handle(KeyInput::plain(Enter)), EditAction::NewLine);
     }
 

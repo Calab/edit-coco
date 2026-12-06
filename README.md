@@ -9,7 +9,7 @@ images.
 It is built from [Edit CBM](https://github.com/Calab/edit-cbm), and works
 the same way wherever the machine allows.
 
-> Version 0.3.0: packages for Linux, macOS and Windows are on the
+> Version 0.3.1: packages for Linux, macOS and Windows are on the
 > [Releases](https://github.com/Calab/edit-coco/releases) page, or build it
 > from source (see [Building](#building)).
 
@@ -35,14 +35,14 @@ from the Actions page):
 
 | Package                                           | For                                                    |
 |---------------------------------------------------|--------------------------------------------------------|
-| `edit-coco-0.3.0-windows-x86_64-setup.exe`        | Windows 10 and 11: installer                           |
-| `edit-coco-0.3.0-windows-x86_64.zip`              | Windows 10 and 11: unzip and run, nothing installed    |
-| `edit-coco-0.3.0-macos-apple-silicon.dmg`         | Macs with M1 or later chips, macOS 11 or later         |
-| `edit-coco-0.3.0-macos-apple-silicon.zip`         | Macs with M1 or later chips: unzip and run             |
-| `edit-coco-0.3.0-macos-intel.dmg`                 | Older Macs with Intel processors, macOS 10.13 or later |
-| `edit-coco-0.3.0-macos-intel.zip`                 | Older Macs with Intel processors: unzip and run        |
-| `edit-coco-0.3.0-linux-x86_64.deb`                | 64-bit Debian, Ubuntu, Mint and the like: installer    |
-| `edit-coco-0.3.0-linux-x86_64.tar.gz`             | Any 64-bit Linux: unpack and run `install.sh`          |
+| `edit-coco-0.3.1-windows-x86_64-setup.exe`        | Windows 10 and 11: installer                           |
+| `edit-coco-0.3.1-windows-x86_64.zip`              | Windows 10 and 11: unzip and run, nothing installed    |
+| `edit-coco-0.3.1-macos-apple-silicon.dmg`         | Macs with M1 or later chips, macOS 11 or later         |
+| `edit-coco-0.3.1-macos-apple-silicon.zip`         | Macs with M1 or later chips: unzip and run             |
+| `edit-coco-0.3.1-macos-intel.dmg`                 | Older Macs with Intel processors, macOS 10.13 or later |
+| `edit-coco-0.3.1-macos-intel.zip`                 | Older Macs with Intel processors: unzip and run        |
+| `edit-coco-0.3.1-linux-x86_64.deb`                | 64-bit Debian, Ubuntu, Mint and the like: installer    |
+| `edit-coco-0.3.1-linux-x86_64.tar.gz`             | Any 64-bit Linux: unpack and run `install.sh`          |
 
 - **Windows**: run the setup program and follow the steps. It adds *Edit
   CoCo* to the Start menu (and, if you ask, the desktop), and can be
@@ -59,7 +59,7 @@ from the Actions page):
   Or unzip the `.zip` for your Mac anywhere and run *Edit CoCo* from the
   folder; nothing is installed, and the same first-time steps apply.
 - **Linux, `.deb`**: double-click it, or run
-  `sudo apt install ./edit-coco-0.3.0-linux-x86_64.deb`. *Edit CoCo*
+  `sudo apt install ./edit-coco-0.3.1-linux-x86_64.deb`. *Edit CoCo*
   appears in the applications menu; `sudo apt remove edit-coco` removes it.
 - **Linux, `.tar.gz`**: unpack it and run `./install.sh` in its folder.
   That puts the program in `~/.local/bin` and adds *Edit CoCo* to your
@@ -104,6 +104,9 @@ start the editor without a file and use File > Open.
   caret (96). The PC's `^` and `_` type 94 and 95, which the 40 and 80 column
   screens draw as the up and left arrows. Bytes $80-$9F are accented
   characters there and $A0-$FF repeat $20-$7F, as on a real CoCo 3.
+  Accented letters your keyboard types, or paste and import, become those
+  characters when the CoCo 3 has them, or the plain letter (`ñ` becomes `n`);
+  copy and export write them back as the accented letters.
 - **40 and 80 columns**: black text on a background you choose (View >
   Text / Background, F6 / Shift+F6), a blinking underline cursor, and a character attribute
   for each character: the right Alt with 1-8 sets the text colour for what
