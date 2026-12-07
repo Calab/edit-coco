@@ -10,7 +10,7 @@ separately. The README describes the features for users; older plans and
 hand-off notes are in `private/notes/`.
 
 ## Status (2026-12-06)
-Version 0.3.1 (released 2026-12-06; 0.3.0 the same day, 0.2.1 and 0.2.0 on 2026-12-05, 0.1.1 and 0.1.0 were released on
+Version 0.3.2 (released 2026-12-07; 0.3.1 and 0.3.0 on 2026-12-06, 0.2.1 and 0.2.0 on 2026-12-05, 0.1.1 and 0.1.0 were released on
 2026-12-03; 0.1.1 uses coco-disk from crates.io). Builds, runs, and passes
 fmt / clippy / tests; `git log` has each step. 0.3.0: Save As asks the type
 first, attributes in BASIC ask to change to SCR, the CoCo 3's high bytes and
