@@ -126,6 +126,14 @@ impl Machine for Coco {
             .as_ref()
             .unwrap_or(&self.builtin[self.charset.min(INVERSE)]);
         match code {
+            // The inverse set's characters sit on rows 3-9 of the 12, two
+            // lower than the lower case set's (rows 1-7): cutting them
+            // like the others would lose a row.
+            0x20..=0x7E if self.charset == INVERSE => {
+                let mut g = [0u8; GLYPH_ROWS];
+                g[..8].copy_from_slice(&set[usize::from(code)][3..11]);
+                g
+            }
             0x20..=0x7E => font::crop8(&set[usize::from(code)]),
             0x80..=0xFF => font::block8(code & 15),
             _ => [0; GLYPH_ROWS],
