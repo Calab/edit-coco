@@ -1484,6 +1484,21 @@ impl App {
 
     /// Save As with the type already chosen: the name keeps its extension
     /// if the type uses it, else gets the type's.
+    /// The format a file of disk type `t` (BAS, TXT...) is written in: the
+    /// document's own if it saves as that type, else the first writable one
+    /// that does; text for the types no format claims (DAT, BIN).
+    fn format_for_disk_type(&self, t: &str) -> Option<&'static dyn FileFormat> {
+        if self.format.can_encode() && self.format.disk_file_type() == t {
+            return Some(self.format);
+        }
+        let formats = self.sys.machine.formats();
+        formats
+            .iter()
+            .copied()
+            .find(|f| f.can_encode() && f.disk_file_type() == t)
+            .or_else(|| Some(self.sys.machine.text_format()))
+    }
+
     fn save_as_chosen(&mut self, target: Source, f: &'static dyn FileFormat, then: Option<After>) {
         let ext = target.extension().unwrap_or_default().to_ascii_uppercase();
         let text = self.sys.machine.text_format();
@@ -1494,18 +1509,21 @@ impl App {
                     .chain(g.shared_extensions())
                     .any(|x| x.eq_ignore_ascii_case(&ext))
         };
-        let keep = !ext.is_empty()
-            && if format::same(f, text) {
-                // Text takes any extension no other writable type claims.
-                !self
-                    .sys
-                    .machine
-                    .formats()
-                    .iter()
-                    .any(|g| !format::same(*g, text) && g.can_encode() && uses(*g))
-            } else {
-                uses(f)
-            };
+        // A name in an image whose file type was chosen keeps its extension:
+        // the type, not the extension, decides.
+        let keep = (matches!(target, Source::Image { .. }) && self.image_file_type.is_some())
+            || !ext.is_empty()
+                && if format::same(f, text) {
+                    // Text takes any extension no other writable type claims.
+                    !self
+                        .sys
+                        .machine
+                        .formats()
+                        .iter()
+                        .any(|g| !format::same(*g, text) && g.can_encode() && uses(*g))
+                } else {
+                    uses(f)
+                };
         let named = if keep {
             target.clone()
         } else {
@@ -3045,6 +3063,11 @@ impl App {
                     image,
                     path: p.path_of(&p.name),
                 };
+                // The chosen file type decides the format, whatever the
+                // name's extension says.
+                if let Some(t) = self.image_file_type {
+                    self.save_as_format = self.format_for_disk_type(t);
+                }
                 self.save_as_target(target, None);
             }
             A::Open => {

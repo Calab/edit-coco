@@ -314,6 +314,28 @@ impl ImagePage {
         }
     }
 
+    /// The user chose file type number `i`: the name's extension becomes the
+    /// type's (added or replaced). The extension can then be edited without
+    /// changing the type.
+    fn pick_file_type(&mut self, i: usize) {
+        if i == self.file_type || i >= self.file_types.len() {
+            return;
+        }
+        self.file_type = i;
+        if !self.names_ext || self.name.is_empty() {
+            return;
+        }
+        let stem = match self.name.iter().rposition(|&c| c == b'.') {
+            Some(d) => &self.name[..d],
+            None => &self.name[..],
+        };
+        let mut name = stem.to_vec();
+        name.push(b'.');
+        name.extend(self.file_types[i].bytes());
+        self.name = name;
+        self.sel = Sel::at_end(self.name.len());
+    }
+
     /// The file type chosen for saving, on disks whose files have types.
     pub fn chosen_file_type(&self) -> Option<&'static str> {
         self.file_types.get(self.file_type).copied()
@@ -894,8 +916,8 @@ impl ImagePage {
             Field::FileType => {
                 let n = self.file_types.len().max(1);
                 match k {
-                    K::LEFT => self.file_type = (self.file_type + n - 1) % n,
-                    K::RIGHT | K::SPACE => self.file_type = (self.file_type + 1) % n,
+                    K::LEFT => self.pick_file_type((self.file_type + n - 1) % n),
+                    K::RIGHT | K::SPACE => self.pick_file_type((self.file_type + 1) % n),
                     _ => {}
                 }
             }
@@ -1061,7 +1083,7 @@ impl ImagePage {
             return match f {
                 Field::FileType => {
                     if let Op::Choose(i) = op {
-                        self.file_type = i;
+                        self.pick_file_type(i);
                     }
                     Action::None
                 }
