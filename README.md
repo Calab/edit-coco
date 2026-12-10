@@ -42,6 +42,7 @@ from the Actions page):
 | `edit-coco-0.3.2-macos-intel.dmg`                 | Older Macs with Intel processors, macOS 10.13 or later |
 | `edit-coco-0.3.2-macos-intel.zip`                 | Older Macs with Intel processors: unzip and run        |
 | `edit-coco-0.3.2-linux-x86_64.deb`                | 64-bit Debian, Ubuntu, Mint and the like: installer    |
+| `edit-coco-0.3.2-linux-x86_64.rpm`                | 64-bit Fedora, openSUSE and the like: installer        |
 | `edit-coco-0.3.2-linux-x86_64.tar.gz`             | Any 64-bit Linux: unpack and run `install.sh`          |
 
 - **Windows**: run the setup program and follow the steps. It adds *Edit
@@ -61,6 +62,10 @@ from the Actions page):
 - **Linux, `.deb`**: double-click it, or run
   `sudo apt install ./edit-coco-0.3.2-linux-x86_64.deb`. *Edit CoCo*
   appears in the applications menu; `sudo apt remove edit-coco` removes it.
+- **Linux, `.rpm`**: double-click it, or run
+  `sudo dnf install ./edit-coco-0.3.2-linux-x86_64.rpm` (on openSUSE,
+  `sudo zypper install ./edit-coco-0.3.2-linux-x86_64.rpm`).
+  `sudo dnf remove edit-coco` removes it.
 - **Linux, `.tar.gz`**: unpack it and run `./install.sh` in its folder.
   That puts the program in `~/.local/bin` and adds *Edit CoCo* to your
   applications menu with its icon. Or just run `./edit-coco` from the
@@ -200,7 +205,7 @@ The introductions in `samples/` are made by `python3 tools/make-intros.py`.
 | `apps/edit-coco` | The program, and its disk images (through the coco-disk library) |
 | `tools/fontgen` | Makes icons (and converts pixel fonts to character sets) |
 | `assets/` | The interface font, the HotCoCo fonts, the icons and the README screenshots |
-| `packaging/` | Release extras: Linux menu entry, .deb and installer, Windows Inno Setup script, macOS app details |
+| `packaging/` | Release extras: Linux menu entry, .deb and .rpm builders and installer, Windows Inno Setup script, macOS app details |
 | `samples/` | Sample files, shipped in every package (Help > Copy Samples) |
 
 `retro-core` and `retro-sdl` began as Edit CBM's and are maintained

@@ -43,7 +43,7 @@ Linux, Windows and Mac Intel builds; untested by hand: the Apple silicon
   `view.rs`, `menu.rs`, `prefs.rs`, `config.rs`, `hexview.rs`,
   `image_page.rs`, `new_image.rs`, `source.rs`, `local_time.rs` ...).
 - `tools/` (`fontgen`, `make-intros.py`, `third_party.sh`), `assets/` (fonts,
-  icons, screenshots), `samples/`, `packaging/` (linux `.deb` and
+  icons, screenshots), `samples/`, `packaging/` (linux `.deb`, `.rpm` and
   `install.sh`, windows Inno Setup, macos `Info.plist`),
   `.github/workflows/build.yml`.
 - Keep machine-specific code behind the `Machine` / `FileFormat` traits.
@@ -213,7 +213,7 @@ the release body; with no file it falls back to generated notes. Bump the
 workspace `version` in `Cargo.toml`, the README Installing table
 and the example in the `packaging/windows/edit-coco.iss` header, commit,
 then tag `git tag -a vX.Y.Z`. Pushing a `v*` tag makes `.github/workflows/build.yml` build and
-publish eight packages (`.deb`, Inno Setup `.exe`, two `.dmg`, and archives);
+publish nine packages (`.deb`, `.rpm`, Inno Setup `.exe`, two `.dmg`, and archives);
 `main` is pushed first and then the tag, so two Actions runs is expected.
 Push only after asking Steve. `gh` is installed and logged in as Calab (`gh
 run list`, `gh run watch`, `gh release view`). The Inno Setup `AppId` GUID
